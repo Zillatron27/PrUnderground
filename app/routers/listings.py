@@ -12,7 +12,8 @@ from ..fio_client import FIOClient, extract_active_production, extract_storage_l
 from ..fio_cache import fio_cache
 from ..services.material_sync import get_all_materials_from_db, get_material_categories, get_material_category_map
 from ..services.planet_sync import get_all_locations_from_db, get_cx_station_names
-from ..utils import format_price, clean_str
+from ..utils import format_price, clean_str, get_stock_status
+from ..schemas import PublicListing, PublicSeller, PublicListingsResponse
 from ..services.fio_sync import get_sync_staleness
 from ..services.cx_sync import get_cx_prices_bulk, get_sync_age_string as get_cx_sync_age
 from ..audit import log_audit, AuditAction
@@ -50,6 +51,34 @@ SORTABLE_COLUMNS = {
 }
 
 
+def apply_public_listing_filters(query, material: Optional[str], location: Optional[str], now: datetime):
+    """Apply the public browse filters (active-only, material, location) to a query.
+
+    Shared by the browse page and the JSON API so both expose the same set of
+    listings. Materials may be comma-separated; location is a substring match
+    against either the storage name or the location field.
+    """
+    # Filter out expired listings
+    query = query.filter(
+        (Listing.expires_at.is_(None)) | (Listing.expires_at > now)
+    )
+
+    # Filter by materials (comma-separated, case-insensitive)
+    if material:
+        material_list = [m.strip().upper() for m in material.split(",") if m.strip()]
+        if material_list:
+            query = query.filter(Listing.material_ticker.in_(material_list))
+
+    # Filter by location (matches storage_name OR location)
+    if location:
+        query = query.filter(
+            (Listing.storage_name.ilike(f"%{location}%")) |
+            (Listing.location.ilike(f"%{location}%"))
+        )
+
+    return query
+
+
 def parse_sort_param(sort_param: Optional[str]) -> list[tuple[str, str]]:
     """Parse sort parameter like 'material:asc,location:desc' into list of tuples."""
     if not sort_param:
@@ -83,26 +112,7 @@ async def browse_listings(
     """Browse all listings, optionally filtered. Materials datalist loaded via HTMX."""
     now = datetime.utcnow()
     query = db.query(Listing).join(User)
-
-    # Filter out expired listings
-    query = query.filter(
-        (Listing.expires_at.is_(None)) | (Listing.expires_at > now)
-    )
-
-    # Filter by materials (comma-separated)
-    material_list = []
-    if material:
-        # Parse comma-separated materials, strip whitespace, uppercase
-        material_list = [m.strip().upper() for m in material.split(",") if m.strip()]
-        if material_list:
-            query = query.filter(Listing.material_ticker.in_(material_list))
-
-    # Filter by location (matches storage_name OR location)
-    if location:
-        query = query.filter(
-            (Listing.storage_name.ilike(f"%{location}%")) |
-            (Listing.location.ilike(f"%{location}%"))
-        )
+    query = apply_public_listing_filters(query, material, location, now)
 
     # Parse and apply multi-column sorting
     sort_spec = parse_sort_param(sort)
@@ -172,6 +182,64 @@ async def browse_listings(
             "cx_sync_age": cx_sync_age,
             "material_categories": material_categories,
         },
+    )
+
+
+def _serialize_public_listing(listing: Listing, cx_prices: dict) -> PublicListing:
+    """Convert a Listing ORM object into the public JSON representation."""
+    return PublicListing(
+        id=listing.id,
+        material_ticker=listing.material_ticker,
+        quantity=listing.quantity,
+        available_quantity=listing.available_quantity,
+        price_type=listing.price_type.value,
+        price_value=listing.price_value,
+        price_exchange=listing.price_exchange,
+        price_cx_is_absolute=bool(listing.price_cx_is_absolute),
+        price_display=format_price(listing, cx_prices),
+        location=listing.storage_name or listing.location,
+        listing_type=listing.listing_type.value,
+        notes=listing.notes,
+        stock_status=get_stock_status(listing),
+        seller=PublicSeller(
+            fio_username=listing.user.fio_username,
+            company_code=listing.user.company_code,
+            company_name=listing.user.company_name,
+            managing_director=listing.user.managing_director,
+        ),
+        created_at=listing.created_at,
+        updated_at=listing.updated_at,
+        expires_at=listing.expires_at,
+    )
+
+
+@router.get("/api/listings.json", response_model=PublicListingsResponse)
+async def listings_json_api(
+    request: Request,
+    material: Optional[str] = Query(None, description="Filter by material ticker(s), comma-separated"),
+    location: Optional[str] = Query(None, description="Filter by location (substring match)"),
+    db: Session = Depends(get_db),
+):
+    """Public JSON API for active listings.
+
+    Returns the same set of listings shown on the public browse page,
+    optionally filtered by material and/or location. Sorted with available
+    items first, then most recently updated (the browse page default).
+    """
+    now = datetime.utcnow()
+    query = db.query(Listing).join(User)
+    query = apply_public_listing_filters(query, material, location, now)
+    query = query.order_by(STATUS_ORDER.asc(), Listing.updated_at.desc())
+
+    listings = query.all()
+    cx_prices = get_cx_prices_bulk(db)
+
+    increment_stat(db, Metrics.LISTINGS_VIEWED)
+
+    return PublicListingsResponse(
+        count=len(listings),
+        filters={"material": material, "location": location},
+        listings=[_serialize_public_listing(l, cx_prices) for l in listings],
     )
 
 

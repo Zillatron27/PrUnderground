@@ -62,3 +62,46 @@ class ListingPublic(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+# --- Public JSON API Schemas ---
+
+
+class PublicSeller(BaseModel):
+    """Public-facing seller info for the listings JSON API."""
+    fio_username: str
+    company_code: Optional[str] = None
+    company_name: Optional[str] = None
+    managing_director: Optional[str] = None
+
+
+class PublicListing(BaseModel):
+    """A single listing as exposed by the public JSON API.
+
+    Mirrors the columns shown on the public browse page, including the
+    computed price string and live stock status.
+    """
+    id: int
+    material_ticker: str
+    quantity: Optional[int] = None
+    available_quantity: Optional[int] = None
+    price_type: str
+    price_value: Optional[float] = None
+    price_exchange: Optional[str] = None
+    price_cx_is_absolute: bool = False
+    price_display: str
+    location: Optional[str] = None
+    listing_type: str
+    notes: Optional[str] = None
+    stock_status: Optional[str] = None  # "out", "low", or None
+    seller: PublicSeller
+    created_at: datetime
+    updated_at: datetime
+    expires_at: Optional[datetime] = None
+
+
+class PublicListingsResponse(BaseModel):
+    """Envelope for the public listings JSON API."""
+    count: int
+    filters: dict
+    listings: list[PublicListing]

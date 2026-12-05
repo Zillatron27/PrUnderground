@@ -1395,7 +1395,9 @@ textarea.discord-preview {
     color: var(--status-out);
 }
 
+/* 11px rather than <small>'s default, which came out at 10px */
 .inventory-detail {
+    font-size: var(--text-xs);
     font-weight: normal;
     color: var(--text-secondary);
     margin-left: var(--space-xs);

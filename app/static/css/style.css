@@ -3550,6 +3550,117 @@ html.force-desktop .nav-links {
     line-height: 1;
 }
 
+/* ========================================
+   ENLARGED HIT AREAS
+   Small controls get an invisible, larger area that also takes the click or
+   tap: an empty absolutely positioned pseudo-element around the control,
+   which paints nothing, so nothing looks different. Each size is chosen so
+   that no two controls' areas overlap: where controls sit side by side the
+   gap between them is split, and in table rows an area grows no further
+   than the cell's own padding, so it never reaches the next row. Areas
+   reach at least 24px where the surrounding space allows it.
+   ======================================== */
+
+/* Copy buttons (18x14 or 20x16): 24x24 or more, short of the 4px gap to the
+   text before them. ::before is the "copied" check mark. */
+.copy-btn::after {
+    content: "";
+    position: absolute;
+    inset: -5px -3px;
+}
+
+/* Edit, Delete and View in table rows. Edit and Delete are 4px apart, so
+   each takes half of it. ::after is the loading spinner. */
+.listings-table .btn-sm {
+    position: relative;
+}
+
+.listings-table .btn-sm::before {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--space-sm)) -2px;
+}
+
+/* Sort chip and filter pill remove buttons (16px, 14px): 24x24 */
+.sort-chip-remove,
+.filter-pill-remove {
+    position: relative;
+}
+
+.sort-chip-remove::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+}
+
+.filter-pill-remove::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+}
+
+/* Hamburger (40x18): 44x44 */
+.nav-toggle {
+    position: relative;
+}
+
+.nav-toggle::after {
+    content: "";
+    position: absolute;
+    inset: -13px -2px;
+}
+
+/* Bundle detail close (22x32): 38x44, up to the dialog's border so the
+   dialog gains no scrollable overflow. */
+.modal-close::after {
+    content: "";
+    position: absolute;
+    inset: -6px -8px;
+}
+
+/* Material colour and tile style options: they are 30px or more tall
+   already; they grow into half the 8px gap around them. */
+.palette-option,
+.style-option {
+    position: relative;
+}
+
+.palette-option::after,
+.style-option::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+}
+
+/* Desktop navigation links (26px tall, 24px apart): 44px tall, meeting
+   halfway between links. Not in the collapsed menu, whose stacked links
+   are full width already. */
+@media (min-width: 724px) {
+    html:not(.force-narrow) .nav-links a,
+    html:not(.force-narrow) .nav-logout {
+        position: relative;
+    }
+
+    html:not(.force-narrow) .nav-links a::after,
+    html:not(.force-narrow) .nav-logout::after {
+        content: "";
+        position: absolute;
+        inset: -9px calc(-1 * var(--space-lg) / 2);
+    }
+}
+
+/* Narrow tables have 2px cell padding, so buttons in their rows grow only
+   2px up and down. */
+@media (max-width: 540px) {
+    .listings-table .btn-sm::before {
+        inset: -2px;
+    }
+
+    .listings-table .copy-btn::after {
+        inset: -2px -3px;
+    }
+}
+
 /* Profile page contact block */
 .profile-contact {
     display: flex;

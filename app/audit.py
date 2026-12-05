@@ -8,10 +8,10 @@ import json
 import logging
 from datetime import datetime
 from typing import Optional, Any
-from sqlalchemy import Column, Integer, String, DateTime, Text, create_engine
+from sqlalchemy import Column, Integer, String, DateTime, Text
 from sqlalchemy.orm import Session
 
-from .database import Base, engine
+from .database import Base
 
 logger = logging.getLogger(__name__)
 

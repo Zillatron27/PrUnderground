@@ -18,7 +18,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from sqlalchemy import inspect
-from app.database import engine, SessionLocal, Base
+from app.database import engine, SessionLocal
 from app.models import Material  # noqa: F401 - Import to register model
 from app.services.material_sync import sync_materials, is_material_sync_needed
 

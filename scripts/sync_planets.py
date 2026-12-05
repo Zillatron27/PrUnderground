@@ -18,7 +18,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from sqlalchemy import inspect
-from app.database import engine, SessionLocal, Base
+from app.database import engine, SessionLocal
 from app.models import Planet  # noqa: F401 - Import to register model
 from app.services.planet_sync import sync_planets, is_planet_sync_needed
 

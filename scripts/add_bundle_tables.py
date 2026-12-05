@@ -19,7 +19,7 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from sqlalchemy import inspect
-from app.database import engine, Base
+from app.database import engine
 from app.models import Bundle, BundleItem  # noqa: F401 - Import to register models
 
 

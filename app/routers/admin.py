@@ -14,9 +14,8 @@ from ..csrf import verify_csrf
 from ..models import User, Listing, Bundle, UsageStats
 from ..admin import is_admin
 from ..services.telemetry import get_stats_summary, Metrics
-from ..template_utils import templates, render_template
+from ..template_utils import render_template
 from .auth import get_current_user
-from ..scheduler import sync_exchange_prices_job
 
 logger = logging.getLogger(__name__)
 
@@ -47,8 +46,6 @@ async def admin_stats(
     total_listings = db.query(func.count(Listing.id)).scalar()
     total_bundles = db.query(func.count(Bundle.id)).scalar()
 
-    # Get active users (logged in within last 30 days)
-    thirty_days_ago = date.today() - timedelta(days=30)
     # We track active users via the ACTIVE_USERS_DAILY metric
     active_users_month = stats["month"].get(Metrics.ACTIVE_USERS_DAILY, 0)
 

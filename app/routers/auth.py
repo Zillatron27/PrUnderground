@@ -467,7 +467,7 @@ async def preview_discord_template(
 
     from datetime import datetime
     from sqlalchemy import or_
-    from ..services.discord_format import render_discord, DEFAULT_TEMPLATE
+    from ..services.discord_format import render_discord
 
     # Get user's active listings for preview (not expired)
     from ..models import Listing

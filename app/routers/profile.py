@@ -6,13 +6,11 @@ from sqlalchemy import or_
 
 from ..database import get_db
 from ..models import User, Listing, Bundle
-from ..utils import format_price
-from ..services.fio_sync import get_sync_staleness
 from ..services.discord_format import render_discord
 from ..services.cx_sync import get_cx_prices_bulk, get_sync_age_string as get_cx_sync_age
 from ..services.material_sync import get_material_category_map
 from ..services.telemetry import increment_stat, Metrics
-from ..template_utils import templates, render_template
+from ..template_utils import render_template
 from .auth import get_current_user
 
 router = APIRouter()

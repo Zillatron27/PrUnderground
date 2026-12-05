@@ -1,7 +1,7 @@
 """Usage telemetry service for anonymous metrics tracking."""
 
 import logging
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from sqlalchemy.orm import Session
 from sqlalchemy import func

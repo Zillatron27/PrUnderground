@@ -17,9 +17,7 @@ from ..utils import (
     LISTING_PRICE_SQL,
     LISTING_STATUS_ORDER,
     clear_fio_quantity_if_relinked,
-    format_price,
 )
-from ..services.fio_sync import get_sync_staleness
 from ..services.cx_sync import get_cx_prices_bulk, get_sync_age_string as get_cx_sync_age
 from ..audit import log_audit, AuditAction
 from ..csrf import verify_csrf

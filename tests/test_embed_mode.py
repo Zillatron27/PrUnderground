@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
-import pytest
 from fastapi.datastructures import UploadFile
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient

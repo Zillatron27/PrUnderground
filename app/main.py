@@ -20,7 +20,9 @@ from .fio_cache import fio_cache
 from .csrf import verify_csrf
 from .rate_limit import limiter
 from .utils import format_price
-from .audit import AuditLog, log_audit, AuditAction  # Import to register model
+# Importing app.audit also registers its AuditLog model on Base, which the
+# create_all below needs in order to create the audit_log table.
+from .audit import log_audit, AuditAction
 from .template_utils import templates, render_template
 from .services.fio_sync import sync_user_fio_data, get_sync_staleness
 from .services.fio_lookup import load_production_suggestions

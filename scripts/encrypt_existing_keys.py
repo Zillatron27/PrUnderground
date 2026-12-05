@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from app.database import SessionLocal
 from app.models import User
-from app.encryption import encrypt_api_key, decrypt_api_key
+from app.encryption import encrypt_api_key
 
 
 def is_already_encrypted(key: str) -> bool:
@@ -61,7 +61,7 @@ def migrate_keys():
                 errors += 1
 
         db.commit()
-        print(f"Migration complete:")
+        print("Migration complete:")
         print(f"  - Migrated: {migrated}")
         print(f"  - Skipped (already encrypted): {skipped}")
         print(f"  - Errors: {errors}")

@@ -31,7 +31,7 @@ from pydantic import (
 )
 
 from .models import BundleStockMode, ListingType, PriceType
-from .utils import clean_str
+from .utils import clean_str, merge_bundle_item_quantities
 
 
 # SQLite INTEGER is a signed 64-bit value; a larger Python int raises
@@ -158,6 +158,20 @@ class BundleImport(_ImportRecord):
     low_stock_threshold: Optional[Count] = None
     # The bundle forms reject a bundle with no items.
     items: Annotated[list[BundleItemImport], Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def merge_duplicate_items(self) -> "BundleImport":
+        """
+        One row per ticker, with the summed quantity (domain rule R6).
+
+        Done here so the bundle forms and the JSON import both store merged
+        rows; see merge_bundle_item_quantities for why.
+        """
+        merged = merge_bundle_item_quantities((item.material_ticker, item.quantity) for item in self.items)
+        if any(quantity > MAX_DB_INTEGER for quantity in merged.values()):
+            raise ValueError("items: combined quantity of one material is too large")
+        self.items = [BundleItemImport(material_ticker=ticker, quantity=quantity) for ticker, quantity in merged.items()]
+        return self
 
 
 RecordT = TypeVar("RecordT", bound=BaseModel)

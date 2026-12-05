@@ -1,7 +1,7 @@
 """Shared utility functions."""
 
 from datetime import datetime
-from typing import Optional
+from typing import Iterable, Optional
 
 from sqlalchemy import case, func
 
@@ -154,6 +154,30 @@ def get_bundle_stock_status(bundle: Bundle) -> Optional[str]:
     if bundle.low_stock_threshold is not None and quantity <= bundle.low_stock_threshold:
         return STOCK_LOW
     return STOCK_IN
+
+
+def merge_bundle_item_quantities(items: Iterable[tuple[str, int]]) -> dict[str, int]:
+    """
+    Total required quantity per ticker, in first-seen order (domain rule R6).
+
+    A bundle needs every row of a ticker from the same stock, so rows RAT x10
+    and RAT x5 mean 15 RAT per set, not two independent checks against the
+    same 10 RAT in storage.
+    """
+    merged: dict[str, int] = {}
+    for ticker, quantity in items:
+        merged[ticker] = merged.get(ticker, 0) + quantity
+    return merged
+
+
+def complete_bundle_sets(inventory: dict[str, int], required: dict[str, int]) -> int:
+    """How many complete bundles the inventory makes: the fewest sets any one item allows."""
+    if not required:
+        return 0
+    return min(
+        inventory.get(ticker, 0) // quantity if quantity > 0 else 0
+        for ticker, quantity in required.items()
+    )
 
 
 def clear_fio_quantity_if_relinked(

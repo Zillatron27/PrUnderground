@@ -9,7 +9,7 @@ from typing import Any, Optional, List
 from ..database import get_db
 from ..models import User, Bundle, BundleItem, BundleStockMode
 from ..schemas import VALID_CURRENCIES, BundleImport, validate_form
-from ..utils import clear_fio_quantity_if_relinked
+from ..utils import clear_fio_quantity_if_relinked, merge_bundle_item_quantities
 from ..audit import log_audit, AuditAction
 from ..csrf import verify_csrf
 from ..services.telemetry import increment_stat, Metrics
@@ -447,13 +447,16 @@ async def get_inventory_preview(
             inventory = location["items"]
             break
 
+    # Rows of the same ticker are merged, as saving the bundle will merge them.
+    required_per_ticker = merge_bundle_item_quantities(
+        (item.get("ticker", "").upper(), item.get("qty", 1)) for item in item_list
+    )
+
     # Calculate availability for each item
     preview_data = []
     min_can_make = None
 
-    for item in item_list:
-        ticker = item.get("ticker", "").upper()
-        required = item.get("qty", 1)
+    for ticker, required in required_per_ticker.items():
         in_stock = inventory.get(ticker, 0)
         can_make = in_stock // required if required > 0 else 0
 

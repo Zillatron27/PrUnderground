@@ -13,6 +13,7 @@ from ..models import User, Listing, Bundle, BundleStockMode
 from ..fio_cache import fio_cache
 from ..fio_client import FIOClient
 from ..encryption import decrypt_api_key, ApiKeyDecryptionError
+from ..utils import complete_bundle_sets, merge_bundle_item_quantities
 from .fio_lookup import fetch_storage_locations
 
 logger = logging.getLogger(__name__)
@@ -90,14 +91,12 @@ async def sync_user_fio_data(user: User, db: Session, force: bool = False) -> bo
 
         for bundle in user_bundles:
             if bundle.storage_id and bundle.storage_id in storage_inventory:
-                items = storage_inventory[bundle.storage_id]
-                available = None
-                for bundle_item in bundle.items:
-                    stock = items.get(bundle_item.material_ticker, 0)
-                    can_make = stock // bundle_item.quantity if bundle_item.quantity > 0 else 0
-                    if available is None or can_make < available:
-                        available = can_make
-                bundle.available_quantity = available if available is not None else 0
+                # Merged per ticker so bundles saved before duplicate rows
+                # were merged on save are still counted correctly.
+                required = merge_bundle_item_quantities(
+                    (item.material_ticker, item.quantity) for item in bundle.items
+                )
+                bundle.available_quantity = complete_bundle_sets(storage_inventory[bundle.storage_id], required)
                 bundle.stock_synced_at = synced_at
 
         # Update sync timestamp

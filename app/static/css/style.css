@@ -1381,18 +1381,21 @@ textarea.discord-preview {
     margin-top: var(--space-xs);
 }
 
-/* Qty value colors (browse/profile pages). The status tokens, the same
-   colours as the status dots and badges. */
+/* Narrow-view quantity colours. They use the badge text tokens, the status
+   colours lifted until they read at 4.5:1, because the digits are text on
+   plain, striped and hovered rows, where the raw status colours fall below
+   that in some themes. The status mark beside the number keeps the status
+   colour itself. */
 .qty-value.qty-ok {
-    color: var(--status-ok);
+    color: var(--badge-text-ok);
 }
 
 .qty-value.qty-low {
-    color: var(--status-low);
+    color: var(--badge-text-low);
 }
 
 .qty-value.qty-out {
-    color: var(--status-out);
+    color: var(--badge-text-out);
 }
 
 /* 11px rather than <small>'s default, which came out at 10px */
@@ -3426,14 +3429,14 @@ html.force-desktop .nav-links {
     color: var(--text-primary);
 }
 
-/* Qty special colors for narrow view */
+/* Qty special colors for narrow view, as above */
 .qty-value.qty-unlimited {
-    color: var(--status-unlimited);
+    color: var(--badge-text-unlimited);
     font-weight: 600;
 }
 
 .qty-value.qty-mto {
-    color: var(--status-mto);
+    color: var(--badge-text-mto);
 }
 
 /* Medium viewport: show dot, hide badge */

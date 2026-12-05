@@ -248,6 +248,20 @@ def test_badge_text_reads_on_its_tint_over_every_row(preset, text: str, colour: 
         assert ratio >= AA_TEXT, f"{preset.id}: {text} on {colour} tint over {row} is {ratio:.2f}:1"
 
 
+# Narrow-view quantity digits are coloured with the badge text tokens and sit
+# on plain, striped and hovered table rows.
+QUANTITY_TEXT = ["badge_text_ok", "badge_text_low", "badge_text_out", "badge_text_mto", "badge_text_unlimited"]
+
+
+@pytest.mark.parametrize("preset", PRESETS, ids=lambda preset: preset.id)
+@pytest.mark.parametrize("text", QUANTITY_TEXT)
+def test_narrow_quantity_text_reads_on_every_row(preset, text: str) -> None:
+    tokens = preset.tokens
+    for row in ("bg_secondary", "bg_tertiary", "bg_highlight"):
+        ratio = _contrast(getattr(tokens, text), getattr(tokens, row))
+        assert ratio >= AA_TEXT, f"{preset.id}: {text} on {row} is {ratio:.2f}:1"
+
+
 @pytest.mark.parametrize("preset", PRESETS, ids=lambda preset: preset.id)
 def test_form_field_border_is_visible_against_its_fill_and_surfaces(preset) -> None:
     tokens = preset.tokens

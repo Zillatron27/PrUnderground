@@ -1300,17 +1300,18 @@ table tbody tr:hover {
     margin-top: var(--space-xs);
 }
 
-/* Qty value colors (browse/profile pages) */
+/* Qty value colors (browse/profile pages). The status tokens, the same
+   colours as the status dots and badges. */
 .qty-value.qty-ok {
     color: var(--status-ok);
 }
 
 .qty-value.qty-low {
-    color: var(--color-warning);
+    color: var(--status-low);
 }
 
 .qty-value.qty-out {
-    color: var(--color-error);
+    color: var(--status-out);
 }
 
 .inventory-detail {

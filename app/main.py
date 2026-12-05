@@ -8,8 +8,10 @@ load_dotenv()
 from fastapi import FastAPI, Request, Depends, Form
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import RequestResponseEndpoint
-from fastapi.responses import HTMLResponse, PlainTextResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from slowapi.errors import RateLimitExceeded
 
@@ -321,6 +323,21 @@ async def refresh_fio_data(
 
 
 @app.get("/health")
-async def health() -> dict[str, str]:
-    """Health check endpoint."""
-    return {"status": "ok"}
+async def health() -> JSONResponse:
+    """
+    Health check for the Docker healthcheck, which reads only the status code.
+
+    Healthy (200) means the database answers a trivial query; 503 means it
+    does not. FIO is deliberately not checked: the site keeps working, with
+    stale data, while FIO is down, so that is no reason to restart it.
+    """
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except SQLAlchemyError as e:
+        logger.error(f"Health check: the database did not answer: {e}")
+        return JSONResponse(
+            {"status": "unhealthy", "database": "unreachable", "version": __version__},
+            status_code=503,
+        )
+    return JSONResponse({"status": "ok", "database": "ok", "version": __version__})

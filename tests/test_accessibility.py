@@ -1,0 +1,30 @@
+"""
+Accessibility markup checkable on the server: roles, names, labels and
+states rendered into the pages. Keyboard behaviour lives in app.js and is
+checked in a browser.
+"""
+
+import re
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from .conftest import log_in_as, make_user
+
+
+def test_appearance_option_groups_are_labelled_radio_groups(client: TestClient, db: Session) -> None:
+    log_in_as(client, make_user(db, "alice"))
+
+    html = client.get("/auth/account").text
+
+    for label_id, text in (
+        ("ui-theme-label", "Theme"),
+        ("palette-label", "Material Colors"),
+        ("tile-style-label", "Tile Style"),
+    ):
+        assert f'id="{label_id}">{text}</div>' in html
+        assert f'role="radiogroup" aria-labelledby="{label_id}"' in html
+    # Every option is a real radio input: none is hidden from the keyboard by
+    # markup (the stylesheet hides them visually only).
+    assert len(re.findall(r'<input type="radio" name="palette" value="[^"]+">', html)) == 4
+    assert len(re.findall(r'<input type="radio" name="tile-style" value="[^"]+">', html)) == 2

@@ -226,17 +226,14 @@ function updateThemeSelector(theme) {
 }
 
 /**
- * Initialize theme selector on page load
+ * Initialize theme selector on page load. Listens for 'change' on the radios
+ * so mouse, touch and arrow keys all select a palette.
  */
 function initThemeSelector() {
     // Palette options (not the UI theme options, see updateThemeSelector)
-    const paletteOptions = document.querySelectorAll('.palette-option:not(.ui-theme-option)');
-    paletteOptions.forEach(function(option) {
-        option.addEventListener('click', function() {
-            const input = this.querySelector('input[type="radio"]');
-            if (input) {
-                setTheme(input.value);
-            }
+    document.querySelectorAll('.palette-option:not(.ui-theme-option) input[type="radio"]').forEach(function(input) {
+        input.addEventListener('change', function() {
+            setTheme(input.value);
         });
     });
 
@@ -383,19 +380,16 @@ function updateLivePreview() {
 }
 
 /**
- * Initialize style selector on page load
+ * Initialize style selector on page load. Listens for 'change' on the radios
+ * so mouse, touch and arrow keys all select a style.
  */
 function initStyleSelector() {
-    const styleOptions = document.querySelectorAll('.style-option');
-    if (styleOptions.length === 0) return;
+    const styleInputs = document.querySelectorAll('.style-option input[type="radio"]');
+    if (styleInputs.length === 0) return;
 
-    // Add click handlers
-    styleOptions.forEach(function(option) {
-        option.addEventListener('click', function() {
-            const input = this.querySelector('input[type="radio"]');
-            if (input) {
-                setTileStyle(input.value);
-            }
+    styleInputs.forEach(function(input) {
+        input.addEventListener('change', function() {
+            setTileStyle(input.value);
         });
     });
 

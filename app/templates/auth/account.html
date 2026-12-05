@@ -189,8 +189,8 @@
 
             {# Color Palette Selection #}
             <div class="theme-section">
-                <div class="theme-section-label">Material Colors</div>
-                <div class="palette-options">
+                <div class="theme-section-label" id="palette-label">Material Colors</div>
+                <div class="palette-options" role="radiogroup" aria-labelledby="palette-label">
                     <label class="palette-option">
                         <input type="radio" name="palette" value="refined-prun">
                         <span class="palette-name">Refined PrUn</span>
@@ -212,11 +212,11 @@
 
             {# Tile Style Selection #}
             <div class="theme-section">
-                <div class="theme-section-label">Tile Style</div>
-                <div class="style-options">
+                <div class="theme-section-label" id="tile-style-label">Tile Style</div>
+                <div class="style-options" role="radiogroup" aria-labelledby="tile-style-label">
                     <label class="style-option">
                         <input type="radio" name="tile-style" value="filled">
-                        <span class="style-radio-dot"></span>
+                        <span class="style-radio-dot" aria-hidden="true"></span>
                         <div class="style-content">
                             <div class="style-name">Filled</div>
                             <div class="style-desc">Solid background with gradient</div>
@@ -224,7 +224,7 @@
                     </label>
                     <label class="style-option">
                         <input type="radio" name="tile-style" value="lite">
-                        <span class="style-radio-dot"></span>
+                        <span class="style-radio-dot" aria-hidden="true"></span>
                         <div class="style-content">
                             <div class="style-name">Lite</div>
                             <div class="style-desc">Transparent with colored underline</div>

@@ -3634,20 +3634,17 @@ html.force-desktop .nav-links {
     background: color-mix(in srgb, var(--accent-brand) 5%, transparent);
 }
 
-.palette-option input[type="radio"] {
-    display: none;
-}
-
 .palette-name {
     font-size: var(--text-sm);
     color: var(--text-primary);
 }
 
-/* UI theme options reuse the palette option layout. Their radios stay in the
-   accessibility tree (visually hidden, not display:none) so the group is
-   keyboard operable, and the focused option gets a visible ring. */
-.ui-theme-option input[type="radio"] {
-    display: inline;
+/* The radios of the theme, material colour and tile style options stay in
+   the accessibility tree (visually hidden, not display:none) so each group
+   is keyboard operable with Tab and the arrow keys, and the focused option
+   gets a visible ring. The option itself shows the selection. */
+.palette-option input[type="radio"],
+.style-option input[type="radio"] {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -3656,7 +3653,8 @@ html.force-desktop .nav-links {
     pointer-events: none;
 }
 
-.ui-theme-option:has(input:focus-visible) {
+.palette-option:has(input:focus-visible),
+.style-option:has(input:focus-visible) {
     outline: 2px solid var(--accent-primary);
     outline-offset: 2px;
 }
@@ -3711,10 +3709,6 @@ html.force-desktop .nav-links {
 .style-option.selected {
     border-color: var(--accent-brand);
     background: color-mix(in srgb, var(--accent-brand) 5%, transparent);
-}
-
-.style-option input[type="radio"] {
-    display: none;
 }
 
 .style-radio-dot {

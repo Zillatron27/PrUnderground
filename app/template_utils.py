@@ -7,6 +7,7 @@ from fastapi import Request
 from fastapi.templating import Jinja2Templates
 
 from .csrf import get_csrf_token, set_csrf_cookie, CSRF_FORM_FIELD
+from .display_flags import carried_display_flags, with_display_flags
 from .utils import format_price, get_stock_status, get_bundle_stock_status, is_sync_stale, calculate_cx_actual_price
 from .services.fio_sync import get_sync_staleness
 from .services.cx_sync import get_sync_age_string as get_cx_sync_age
@@ -104,16 +105,17 @@ def abbreviate_location(location: str | None) -> str:
 
 def get_display_context(request: Request) -> dict:
     """
-    Parse URL parameters to determine display mode.
+    Determine the display mode from the display flags this request carries.
     Returns dict with display_classes and chrome_visible for templates.
 
-    URL parameters:
+    The flags come from the page URL (see carried_display_flags, which also
+    covers a page rendered in answer to a form POST):
     - ?embed=1 → force-narrow + no-chrome (full embed mode)
     - ?embed=0 → force-desktop + chrome visible
     - ?narrow=1 → force-narrow only
     - ?chrome=0 → no-chrome only
     """
-    params = request.query_params
+    params = carried_display_flags(request)
 
     classes = []
     chrome_visible = True
@@ -167,6 +169,9 @@ def render_template(request: Request, template_name: str, context: dict, status_
     display_ctx = get_display_context(request)
     context["display_classes"] = display_ctx["display_classes"]
     context["chrome_visible"] = display_ctx["chrome_visible"]
+    # A page rendered in answer to a POST sits at the form's fixed URL, so its
+    # own forms must carry the flags in their action to keep them.
+    context["display_query"] = with_display_flags(request, "")
 
     response = templates.TemplateResponse(template_name, context, status_code=status_code)
     set_csrf_cookie(response, csrf_token, request)

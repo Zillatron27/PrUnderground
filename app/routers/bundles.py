@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request, Form, Query
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 from typing import Any, Optional, List
 
@@ -12,6 +12,7 @@ from ..schemas import VALID_CURRENCIES, BundleImport, validate_form
 from ..utils import clear_fio_quantity_if_relinked, merge_bundle_item_quantities
 from ..audit import log_audit, AuditAction
 from ..csrf import verify_csrf
+from ..display_flags import redirect_to
 from ..services.telemetry import increment_stat, Metrics
 from ..template_utils import templates, render_template
 from ..services.planet_sync import get_all_locations_from_db
@@ -267,7 +268,7 @@ async def create_bundle(
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
     if not user:
-        return RedirectResponse(url="/auth/login", status_code=303)
+        return redirect_to(request, "/auth/login")
 
     record = validated_bundle_form(
         form_items=await submitted_items(request),
@@ -304,7 +305,7 @@ async def create_bundle(
     )
     increment_stat(db, Metrics.BUNDLES_CREATED)
 
-    return RedirectResponse(url="/dashboard", status_code=303)
+    return redirect_to(request, "/dashboard")
 
 
 @router.get("/{bundle_id}/edit", response_class=HTMLResponse)
@@ -364,7 +365,7 @@ async def update_bundle(
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
     if not user:
-        return RedirectResponse(url="/auth/login", status_code=303)
+        return redirect_to(request, "/auth/login")
 
     bundle = db.query(Bundle).filter(Bundle.id == bundle_id).first()
     if not bundle:
@@ -409,7 +410,7 @@ async def update_bundle(
         details={"name": bundle.name, "item_count": len(record.items)},
     )
 
-    return RedirectResponse(url="/dashboard", status_code=303)
+    return redirect_to(request, "/dashboard")
 
 
 @router.get("/api/inventory-preview", response_class=HTMLResponse)
@@ -518,4 +519,4 @@ async def delete_bundle(
         details={"name": bundle_name},
     )
 
-    return RedirectResponse(url="/dashboard", status_code=303)
+    return redirect_to(request, "/dashboard")

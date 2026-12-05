@@ -1,6 +1,6 @@
 import logging
 from fastapi import APIRouter, Depends, HTTPException, Request, Form
-from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from typing import Optional
@@ -11,6 +11,7 @@ from ..models import User
 from ..fio_client import FIOClient, FIOAuthError, FIOError
 from ..audit import log_audit, AuditAction
 from ..csrf import verify_csrf, get_cookie_settings
+from ..display_flags import redirect_to, with_display_flags
 from ..template_utils import render_template
 from ..encryption import encrypt_api_key, decrypt_api_key, ApiKeyDecryptionError
 from ..rate_limit import limiter
@@ -227,7 +228,7 @@ async def connect_fio(
         increment_stat(db, Metrics.ACTIVE_USERS_DAILY)
 
     # Store signed session token
-    response = RedirectResponse(url="/dashboard", status_code=303)
+    response = redirect_to(request, "/dashboard")
     settings = get_cookie_settings(request)
     response.set_cookie(
         key="session",
@@ -247,7 +248,7 @@ async def account_page(
     """Show account settings and stored info."""
     user = get_current_user(request, db)
     if not user:
-        return RedirectResponse(url="/auth/login", status_code=303)
+        return redirect_to(request, "/auth/login")
 
     # Mask the API key for display (show first 8 and last 4 chars)
     # Decrypt first since it's stored encrypted
@@ -288,7 +289,7 @@ async def refresh_api_key(
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
     if not user:
-        return RedirectResponse(url="/auth/login", status_code=303)
+        return redirect_to(request, "/auth/login")
 
     # Verify the new key works
     client = FIOClient(api_key=fio_api_key)
@@ -307,7 +308,7 @@ async def refresh_api_key(
 
         log_audit(db, AuditAction.API_KEY_UPDATED, user_id=user.id)
 
-        return RedirectResponse(url="/auth/account?updated=1", status_code=303)
+        return redirect_to(request, "/auth/account?updated=1")
     except FIOAuthError as e:
         return render_template(
             request,
@@ -353,7 +354,7 @@ async def update_contact_info(
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
     if not user:
-        return RedirectResponse(url="/auth/login", status_code=303)
+        return redirect_to(request, "/auth/login")
 
     # Clean and validate managing_director
     if managing_director and managing_director.strip():
@@ -369,7 +370,7 @@ async def update_contact_info(
 
     db.commit()
 
-    return RedirectResponse(url="/auth/account?contact_updated=1", status_code=303)
+    return redirect_to(request, "/auth/account?contact_updated=1")
 
 
 @router.post("/update-discord-template")
@@ -383,7 +384,7 @@ async def update_discord_template(
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
     if not user:
-        return RedirectResponse(url="/auth/login", status_code=303)
+        return redirect_to(request, "/auth/login")
 
     # Validate template if provided
     if discord_template and discord_template.strip():
@@ -409,7 +410,7 @@ async def update_discord_template(
 
     db.commit()
 
-    return RedirectResponse(url="/auth/account?template_updated=1", status_code=303)
+    return redirect_to(request, "/auth/account?template_updated=1")
 
 
 @router.post("/update-theme")
@@ -521,7 +522,7 @@ async def logout(
         db.commit()
         log_audit(db, AuditAction.USER_LOGOUT, user_id=user.id)
 
-    response = RedirectResponse(url="/", status_code=303)
+    response = redirect_to(request, "/")
     # The deletion must carry the same SameSite/Secure attributes the cookie
     # was set with, or browsers ignore it inside the cross-site APEX iframe.
     response.delete_cookie(key="session", httponly=True, **get_cookie_settings(request))
@@ -555,5 +556,7 @@ def require_user(request: Request, db: Session = Depends(get_db)) -> User:
     """Require a logged-in user, redirect to login if not."""
     user = get_current_user(request, db)
     if not user:
-        raise HTTPException(status_code=303, headers={"Location": "/auth/login"})
+        raise HTTPException(
+            status_code=303, headers={"Location": with_display_flags(request, "/auth/login")}
+        )
     return user

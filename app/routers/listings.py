@@ -1,6 +1,6 @@
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request, Form, Query
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 from typing import Optional
 
@@ -23,6 +23,7 @@ from ..services.fio_sync import get_sync_staleness
 from ..services.cx_sync import get_cx_prices_bulk, get_sync_age_string as get_cx_sync_age
 from ..audit import log_audit, AuditAction
 from ..csrf import verify_csrf
+from ..display_flags import redirect_to
 from ..services.telemetry import increment_stat, Metrics
 from ..template_utils import templates, render_template
 from .auth import get_current_user, require_user
@@ -381,7 +382,7 @@ async def create_listing(
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
     if not user:
-        return RedirectResponse(url="/auth/login", status_code=303)
+        return redirect_to(request, "/auth/login")
 
     record = validated_listing_form(
         material_ticker=material_ticker,
@@ -416,7 +417,7 @@ async def create_listing(
     )
     increment_stat(db, Metrics.LISTINGS_CREATED)
 
-    return RedirectResponse(url="/dashboard", status_code=303)
+    return redirect_to(request, "/dashboard")
 
 
 @router.get("/{listing_id}/edit", response_class=HTMLResponse)
@@ -474,7 +475,7 @@ async def update_listing(
 
     user = get_current_user(request, db)
     if not user:
-        return RedirectResponse(url="/auth/login", status_code=303)
+        return redirect_to(request, "/auth/login")
     listing = db.query(Listing).filter(Listing.id == listing_id).first()
 
     if not listing:
@@ -515,7 +516,7 @@ async def update_listing(
         details={"material": record.material_ticker},
     )
 
-    return RedirectResponse(url="/dashboard", status_code=303)
+    return redirect_to(request, "/dashboard")
 
 
 @router.post("/{listing_id}/delete")
@@ -551,4 +552,4 @@ async def delete_listing(
         details={"material": material},
     )
 
-    return RedirectResponse(url="/dashboard", status_code=303)
+    return redirect_to(request, "/dashboard")

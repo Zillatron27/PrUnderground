@@ -9,6 +9,8 @@ import re
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.models import Listing, ListingType, PriceType
+
 from .conftest import log_in_as, make_user
 
 
@@ -49,3 +51,27 @@ def test_menu_toggle_is_a_named_button_controlling_the_nav_links(client: TestCli
     ) in html
     assert '<div class="nav-links" id="nav-links">' in html
     assert 'type="checkbox"' not in html
+
+
+def test_sortable_headers_are_buttons_with_the_sort_state(client: TestClient, db: Session) -> None:
+    user = make_user(db, "alice")
+    db.add(Listing(user_id=user.id, material_ticker="FE", quantity=5, price_type=PriceType.CONTACT_ME,
+                   listing_type=ListingType.STANDING))
+    db.commit()
+
+    html = client.get("/listings/?sort=price:desc,material:asc").text
+
+    headers = re.findall(r'<th class="col-(\w+) sortable" data-column="\1"([^>]*)>\s*<button type="button" '
+                         r'class="sort-button">([^<]*)', html)
+    assert [(column, label.strip()) for column, _, label in headers] == [
+        ("material", "Material"), ("status", "Status"), ("quantity", "Qty"),
+        ("price", "Price"), ("location", "Location"), ("updated", "Updated"),
+    ]
+    # aria-sort only on the column sorted by first.
+    attributes = {column: attrs for column, attrs, _ in headers}
+    assert attributes["price"] == ' aria-sort="descending"'
+    assert all(attrs == "" for column, attrs in attributes.items() if column != "price")
+    # Every sorted column says its direction in words; the arrow is hidden.
+    assert html.count('<span class="sort-indicator" aria-hidden="true">') == 2
+    assert '<span class="visually-hidden">, sorted descending</span>' in html
+    assert '<span class="visually-hidden">, sorted ascending</span>' in html

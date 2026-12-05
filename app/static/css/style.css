@@ -66,6 +66,22 @@ a:hover {
 }
 
 /* ========================================
+   Screen reader text
+   In the accessibility tree, not on screen, and takes no layout space.
+   ======================================== */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* ========================================
    Skip link
    The first thing Tab reaches: jumps past the navigation to the page's
    content. Kept above the top edge until it has focus, so it takes no space.
@@ -462,6 +478,21 @@ table tbody tr:hover {
 
 .listings-table th.sortable:hover {
     background: var(--bg-highlight);
+}
+
+/* The header's label is a button for keyboard sorting, drawn exactly like
+   the plain header text it replaced. */
+.sort-button {
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    text-align: inherit;
+    cursor: pointer;
 }
 
 .sort-indicator {

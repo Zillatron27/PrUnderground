@@ -24,9 +24,9 @@ router = APIRouter()
 
 
 def require_admin(request: Request, db: Session = Depends(get_db)) -> User:
-    """Dependency that requires admin access."""
+    """The logged-in admin; anyone else, logged in or not, gets a 403."""
     user = get_current_user(request, db)
-    if not is_admin(user):
+    if user is None or not is_admin(user):
         raise HTTPException(status_code=403, detail="Admin access required")
     return user
 

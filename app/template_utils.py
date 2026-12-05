@@ -144,6 +144,6 @@ def render_template(request: Request, template_name: str, context: dict, status_
     # own forms must carry the flags in their action to keep them.
     context["display_query"] = with_display_flags(request, "")
 
-    response = templates.TemplateResponse(template_name, context, status_code=status_code)
+    response = templates.TemplateResponse(request, template_name, context, status_code=status_code)
     set_csrf_cookie(response, csrf_token, request)
     return response

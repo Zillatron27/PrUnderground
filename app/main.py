@@ -206,6 +206,7 @@ async def dashboard_suggestions(request: Request, db: Session = Depends(get_db))
     material_categories = get_material_category_map(db)
 
     return templates.TemplateResponse(
+        request,
         "partials/dashboard_suggestions.html",
         {
             "request": request,

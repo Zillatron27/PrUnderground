@@ -183,6 +183,7 @@ async def get_materials_datalist(
     all_materials = get_all_materials_from_db(db, category=category)
 
     return templates.TemplateResponse(
+        request,
         "partials/materials_datalist.html",
         {"request": request, "all_materials": all_materials},
     )
@@ -197,6 +198,7 @@ async def get_locations_datalist(
     locations = get_all_locations_from_db(db)
 
     return templates.TemplateResponse(
+        request,
         "partials/locations_datalist.html",
         {"request": request, "locations": locations},
     )
@@ -231,6 +233,7 @@ async def get_suggestions_datalist(request: Request, db: Session = Depends(get_d
     lookup = await load_production_suggestions(user)
 
     return templates.TemplateResponse(
+        request,
         "partials/suggestions_datalist.html",
         {"request": request, "suggestions": lookup.data or []},
     )
@@ -257,6 +260,7 @@ async def render_storages_select(
         saved_storage = {"id": selected, "name": stored_storage_name(db, user, selected)}
 
     return templates.TemplateResponse(
+        request,
         "partials/storages_select.html",
         {
             "request": request,

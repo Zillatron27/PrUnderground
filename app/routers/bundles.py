@@ -82,6 +82,7 @@ async def get_bundle_detail(
         raise HTTPException(status_code=404, detail="Bundle not found")
 
     return templates.TemplateResponse(
+        request,
         "partials/bundle_modal.html",
         {"request": request, "bundle": bundle},
     )
@@ -121,6 +122,7 @@ async def get_item_row(
     require_user(request, db)
 
     return templates.TemplateResponse(
+        request,
         "partials/bundle_item_row.html",
         {
             "request": request,
@@ -139,6 +141,7 @@ async def get_locations_datalist(
     locations = get_all_locations_from_db(db)
 
     return templates.TemplateResponse(
+        request,
         "partials/locations_datalist.html",
         {"request": request, "locations": locations},
     )
@@ -440,6 +443,7 @@ async def get_inventory_preview(
     lookup = await load_storage_locations(user, db)
     if lookup.unavailable:
         return templates.TemplateResponse(
+            request,
             "partials/bundle_inventory_preview.html",
             {"request": request, "fio_unavailable": True},
         )
@@ -477,6 +481,7 @@ async def get_inventory_preview(
         item["is_limiting"] = len(preview_data) > 1 and item["can_make"] == min_can_make
 
     return templates.TemplateResponse(
+        request,
         "partials/bundle_inventory_preview.html",
         {
             "request": request,

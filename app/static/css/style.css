@@ -734,7 +734,7 @@ table tbody tr:hover {
     border: 1px solid var(--border-subtle);
 }
 
-.feature h3 {
+.feature h2 {
     font-size: var(--text-sm);
     font-weight: 600;
     text-transform: uppercase;

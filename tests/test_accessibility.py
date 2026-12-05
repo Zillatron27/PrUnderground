@@ -156,3 +156,11 @@ def test_errors_are_alerts_and_confirmations_are_status_messages(client: TestCli
     assert '<div id="import-result" class="import-result" role="status"></div>' in account
     assert '<div class="fio-status-bar" id="fio-status" role="status"' in dashboard
     assert '<div class="alert alert-error" role="alert">' in error
+
+
+def test_home_page_headings_do_not_skip_a_level(client: TestClient) -> None:
+    html = client.get("/").text
+
+    levels = [int(level) for level in re.findall(r"<h([1-6])[ >]", html)]
+    assert levels[0] == 1 and levels.count(1) == 1
+    assert all(later - earlier <= 1 for earlier, later in zip(levels, levels[1:]))

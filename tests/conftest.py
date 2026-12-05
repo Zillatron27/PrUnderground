@@ -39,6 +39,9 @@ os.environ["DATABASE_URL"] = f"sqlite:///{_DATABASE_DIRECTORY.name}/test.db"
 # load_dotenv() does not override existing variables, so setting these
 # here keeps the repo's .env out of the tests.
 os.environ["ADMIN_USERNAMES"] = ""
+# Production behaviour, so a developer's ENVIRONMENT=development (shell or
+# .env) cannot widen what the tests accept.
+os.environ["ENVIRONMENT"] = "production"
 os.environ["FIO_API_BASE"] = "http://fio.invalid"
 
 import httpx  # noqa: E402

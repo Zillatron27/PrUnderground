@@ -47,6 +47,7 @@ from sqlalchemy.orm import Session  # noqa: E402
 
 from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.encryption import encrypt_api_key  # noqa: E402
+from app.fio_cache import fio_cache  # noqa: E402
 from app.fio_client import FIOAuthError  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Bundle, BundleItem, Listing, PriceType, User  # noqa: E402
@@ -186,9 +187,15 @@ def fake_fio(monkeypatch: pytest.MonkeyPatch) -> FakeFIOState:
 
     # Each module imports the class by name, so each binding is patched.
     monkeypatch.setattr("app.routers.auth.FIOClient", build_client)
-    monkeypatch.setattr("app.main.FIOClient", build_client)
     monkeypatch.setattr("app.services.fio_sync.FIOClient", build_client)
+    monkeypatch.setattr("app.services.fio_lookup.FIOClient", build_client)
     return state
+
+
+@pytest.fixture(autouse=True)
+def empty_fio_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The FIO cache is a process-wide object; give every test an empty one."""
+    monkeypatch.setattr(fio_cache, "_cache", {})
 
 
 def new_client() -> TestClient:

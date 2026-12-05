@@ -1,5 +1,14 @@
+{#
+    Options for the storage <select> of the listing and bundle forms.
+    The notes are disabled options because nothing else can be shown inside
+    a <select>. stale_since is set when FIO could not be reached and the list
+    is the last copy fetched; fio_unavailable when there is no list at all.
+#}
 {% if storages %}
 <option value="">Custom location...</option>
+{% if stale_since %}
+<option value="" disabled>FIO unreachable: list from {{ stale_since.strftime('%d %b %H:%M') }} UTC</option>
+{% endif %}
 {% set cx_storages = storages | selectattr('is_cx') | list %}
 {% set other_storages = storages | rejectattr('is_cx') | list %}
 {% if cx_storages %}
@@ -24,6 +33,10 @@
     {% endfor %}
 </optgroup>
 {% endif %}
+{% elif has_fio_key and fio_unavailable %}
+<option value="">FIO could not be reached</option>
+{% elif has_fio_key %}
+<option value="">No storages found in FIO</option>
 {% else %}
 <option value="">No FIO connection</option>
 {% endif %}

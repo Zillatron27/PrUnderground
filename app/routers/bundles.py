@@ -13,11 +13,10 @@ from ..audit import log_audit, AuditAction
 from ..csrf import verify_csrf
 from ..services.telemetry import increment_stat, Metrics
 from ..template_utils import templates, render_template
-from ..services.planet_sync import get_all_locations_from_db, get_cx_station_names
-from ..fio_client import FIOClient, extract_storage_locations
-from ..fio_cache import fio_cache
-from ..encryption import decrypt_api_key
+from ..services.planet_sync import get_all_locations_from_db
+from ..services.fio_lookup import load_storage_locations
 from .auth import get_current_user, require_user
+from .listings import render_storages_select
 
 router = APIRouter()
 
@@ -153,35 +152,7 @@ async def get_storages_select(
 ):
     """HTMX endpoint: Get storage locations for dropdown (cached)."""
     user = require_user(request, db)
-
-    storages = []
-    if user.fio_api_key:
-        # Check cache first
-        cached = fio_cache.get_storage_locations(user.fio_username)
-        if cached is not None:
-            storages = [s for s in cached if s["type"] in ("WAREHOUSE_STORE", "STORE")]
-        else:
-            # Fetch from FIO (decrypt API key first)
-            try:
-                decrypted_key = decrypt_api_key(user.fio_api_key)
-                client = FIOClient(api_key=decrypted_key)
-                raw_storages = await client.get_user_storage(user.fio_username)
-                sites = await client.get_user_sites(user.fio_username)
-                warehouses = await client.get_user_warehouses(user.fio_username)
-                cx_names = get_cx_station_names(db)
-                all_storages = extract_storage_locations(
-                    raw_storages, sites, warehouses, cx_names
-                )
-                fio_cache.set_storage_locations(user.fio_username, all_storages)
-                storages = [s for s in all_storages if s["type"] in ("WAREHOUSE_STORE", "STORE")]
-                await client.close()
-            except Exception:
-                pass
-
-    return templates.TemplateResponse(
-        "partials/storages_select.html",
-        {"request": request, "storages": storages, "selected": selected},
-    )
+    return await render_storages_select(request, user, db, selected)
 
 
 @router.post("/new")
@@ -498,45 +469,19 @@ async def get_inventory_preview(
     if not item_list:
         return HTMLResponse("")
 
-    # Get inventory from FIO cache (or fetch if needed)
-    inventory = {}
-    if user.fio_api_key:
-        # Check cached storage data first
-        cached_storage = fio_cache.get_storage(user.fio_username)
-        if cached_storage is not None:
-            # Find the specific storage and extract inventory
-            for storage in cached_storage:
-                sid = storage.get("AddressableId") or storage.get("StoreId")
-                if sid == storage_id:
-                    for inv_item in storage.get("StorageItems", []):
-                        ticker = inv_item.get("MaterialTicker", "")
-                        qty = inv_item.get("MaterialAmount", 0)
-                        if ticker:
-                            inventory[ticker] = qty
-                    break
-        else:
-            # Try to fetch from FIO
-            try:
-                decrypted_key = decrypt_api_key(user.fio_api_key)
-                client = FIOClient(api_key=decrypted_key)
-                raw_storages = await client.get_user_storage(user.fio_username)
-                await client.close()
-
-                # Cache the storage data
-                fio_cache.set_storage(user.fio_username, raw_storages)
-
-                # Find the specific storage and extract inventory
-                for storage in raw_storages:
-                    sid = storage.get("AddressableId") or storage.get("StoreId")
-                    if sid == storage_id:
-                        for inv_item in storage.get("StorageItems", []):
-                            ticker = inv_item.get("MaterialTicker", "")
-                            qty = inv_item.get("MaterialAmount", 0)
-                            if ticker:
-                                inventory[ticker] = qty
-                        break
-            except Exception:
-                pass
+    # The same storage data the dropdown and the dashboard sync use, so the
+    # preview counts stock exactly as the sync will.
+    lookup = await load_storage_locations(user, db)
+    if lookup.unavailable:
+        return templates.TemplateResponse(
+            "partials/bundle_inventory_preview.html",
+            {"request": request, "fio_unavailable": True},
+        )
+    inventory: dict[str, int] = {}
+    for location in lookup.data:
+        if location["addressable_id"] == storage_id:
+            inventory = location["items"]
+            break
 
     # Calculate availability for each item
     preview_data = []
@@ -568,6 +513,7 @@ async def get_inventory_preview(
             "request": request,
             "items": preview_data,
             "can_make": min_can_make or 0,
+            "stale_since": lookup.stale_since,
         },
     )
 

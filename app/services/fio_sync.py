@@ -10,9 +10,10 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from ..models import User, Listing, Bundle, BundleStockMode
-from ..fio_client import FIOClient, extract_storage_locations
+from ..fio_cache import fio_cache
+from ..fio_client import FIOClient
 from ..encryption import decrypt_api_key, ApiKeyDecryptionError
-from .planet_sync import get_cx_station_names
+from .fio_lookup import fetch_storage_locations
 
 logger = logging.getLogger(__name__)
 
@@ -54,18 +55,10 @@ async def sync_user_fio_data(user: User, db: Session, force: bool = False) -> bo
     client = FIOClient(api_key=decrypted_key)
 
     try:
-        # Fetch FIO data
-        raw_storages = await client.get_user_storage(user.fio_username)
-        sites = await client.get_user_sites(user.fio_username)
-        warehouses = await client.get_user_warehouses(user.fio_username)
-
-        # Get CX station names from database for is_cx identification
-        cx_station_names = get_cx_station_names(db)
-
-        # Process into storage locations with inventory
-        storage_locations = extract_storage_locations(
-            raw_storages, sites, warehouses, cx_station_names
-        )
+        storage_locations = await fetch_storage_locations(client, user.fio_username, db)
+        # The storage dropdowns and bundle preview read this same cache entry,
+        # so a dashboard sync refreshes them too.
+        fio_cache.set_storage_locations(user.fio_username, storage_locations)
 
         # Build inventory map: storage_id -> {material_ticker -> amount}
         storage_inventory = {}

@@ -8,10 +8,9 @@ from sqlalchemy import case
 
 from ..database import get_db
 from ..models import User, Listing, PriceType, ListingType
-from ..fio_client import FIOClient, extract_active_production, extract_storage_locations
-from ..fio_cache import fio_cache
+from ..services.fio_lookup import load_production_suggestions, load_storage_locations
 from ..services.material_sync import get_all_materials_from_db, get_material_categories, get_material_category_map
-from ..services.planet_sync import get_all_locations_from_db, get_cx_station_names
+from ..services.planet_sync import get_all_locations_from_db
 from ..utils import LISTING_STATUS_ORDER, format_price, clean_str
 from ..services.fio_sync import get_sync_staleness
 from ..services.cx_sync import get_cx_prices_bulk, get_sync_age_string as get_cx_sync_age
@@ -19,7 +18,6 @@ from ..audit import log_audit, AuditAction
 from ..csrf import verify_csrf
 from ..services.telemetry import increment_stat, Metrics
 from ..template_utils import templates, render_template
-from ..encryption import decrypt_api_key
 from .auth import get_current_user, require_user
 
 router = APIRouter()
@@ -218,28 +216,32 @@ async def new_listing_form(
 async def get_suggestions_datalist(request: Request, db: Session = Depends(get_db)):
     """HTMX endpoint: Get production suggestions for material picker (cached)."""
     user = require_user(request, db)
-
-    suggestions = []
-    if user.fio_api_key:
-        # Check cache first
-        cached = fio_cache.get_suggestions(user.fio_username)
-        if cached is not None:
-            suggestions = cached
-        else:
-            # Fetch from FIO (decrypt API key first)
-            try:
-                decrypted_key = decrypt_api_key(user.fio_api_key)
-                client = FIOClient(api_key=decrypted_key)
-                production_lines = await client.get_user_production(user.fio_username)
-                suggestions = sorted(extract_active_production(production_lines))
-                fio_cache.set_suggestions(user.fio_username, suggestions)
-                await client.close()
-            except Exception:
-                pass
+    # A datalist has nowhere to show a note, so a stale copy is simply used.
+    lookup = await load_production_suggestions(user)
 
     return templates.TemplateResponse(
         "partials/suggestions_datalist.html",
-        {"request": request, "suggestions": suggestions},
+        {"request": request, "suggestions": lookup.data or []},
+    )
+
+
+async def render_storages_select(
+    request: Request, user: User, db: Session, selected: Optional[str]
+) -> HTMLResponse:
+    """The storage dropdown options, shared by the listing and bundle forms."""
+    lookup = await load_storage_locations(user, db)
+    storages = [s for s in (lookup.data or []) if s["type"] in ("WAREHOUSE_STORE", "STORE")]
+
+    return templates.TemplateResponse(
+        "partials/storages_select.html",
+        {
+            "request": request,
+            "storages": storages,
+            "selected": selected,
+            "has_fio_key": bool(user.fio_api_key),
+            "fio_unavailable": lookup.unavailable,
+            "stale_since": lookup.stale_since,
+        },
     )
 
 
@@ -251,35 +253,7 @@ async def get_storages_select(
 ):
     """HTMX endpoint: Get storage locations for dropdown (cached)."""
     user = require_user(request, db)
-
-    storages = []
-    if user.fio_api_key:
-        # Check cache first
-        cached = fio_cache.get_storage_locations(user.fio_username)
-        if cached is not None:
-            storages = [s for s in cached if s["type"] in ("WAREHOUSE_STORE", "STORE")]
-        else:
-            # Fetch from FIO (decrypt API key first)
-            try:
-                decrypted_key = decrypt_api_key(user.fio_api_key)
-                client = FIOClient(api_key=decrypted_key)
-                raw_storages = await client.get_user_storage(user.fio_username)
-                sites = await client.get_user_sites(user.fio_username)
-                warehouses = await client.get_user_warehouses(user.fio_username)
-                cx_names = get_cx_station_names(db)
-                all_storages = extract_storage_locations(
-                    raw_storages, sites, warehouses, cx_names
-                )
-                fio_cache.set_storage_locations(user.fio_username, all_storages)
-                storages = [s for s in all_storages if s["type"] in ("WAREHOUSE_STORE", "STORE")]
-                await client.close()
-            except Exception:
-                pass
-
-    return templates.TemplateResponse(
-        "partials/storages_select.html",
-        {"request": request, "storages": storages, "selected": selected},
-    )
+    return await render_storages_select(request, user, db, selected)
 
 
 @router.post("/new")

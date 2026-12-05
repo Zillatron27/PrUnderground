@@ -25,7 +25,7 @@
                 <td>
                     {{ item.can_make }}
                     {% if item.is_limiting and item.can_make < 999 %}
-                    <span style="color: var(--accent-orange); margin-left: var(--space-xs);">&larr; limiting</span>
+                    <span style="color: var(--color-warning); margin-left: var(--space-xs);">&larr; limiting</span>
                     {% endif %}
                 </td>
             </tr>

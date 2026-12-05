@@ -45,51 +45,19 @@ class FIOClient:
         """Get all materials in the game."""
         return await self._get("/material/allmaterials") or []
 
-    async def get_material(self, ticker: str) -> Optional[dict]:
-        """Get a specific material by ticker."""
-        return await self._get(f"/material/{ticker}")
-
-    async def get_all_buildings(self) -> list[dict]:
-        """Get all building types."""
-        return await self._get("/building/allbuildings") or []
-
     async def get_all_planets(self) -> list[dict]:
         """Get all planets in the game."""
         return await self._get("/planet/allplanets") or []
-
-    async def get_building_recipes(self) -> list[dict]:
-        """Get all building recipes (what each building can produce)."""
-        return await self._get("/rain/buildingrecipes") or []
-
-    async def get_recipe_outputs(self) -> list[dict]:
-        """Get all recipe outputs (material outputs per recipe)."""
-        return await self._get("/rain/recipeoutputs") or []
 
     async def get_exchange_all(self) -> list[dict]:
         """Get all exchange data with current prices."""
         return await self._get("/exchange/all") or []
 
-    async def get_exchange(self, ticker: str) -> Optional[dict]:
-        """Get specific exchange data (e.g., 'RAT.NC1')."""
-        return await self._get(f"/exchange/{ticker}")
-
-    async def get_company_by_code(self, code: str) -> Optional[dict]:
-        """Get company info by company code."""
-        return await self._get(f"/company/code/{code}")
-
     # --- Authenticated Endpoints ---
-
-    async def get_user_planet_buildings(self, username: str) -> list[dict]:
-        """Get buildings constructed by a user (requires auth or permission)."""
-        return await self._get(f"/rain/userplanetbuildings/{username}") or []
 
     async def get_user_sites(self, username: str) -> list[dict]:
         """Get user's sites with full building details."""
         return await self._get(f"/sites/{username}") or []
-
-    async def get_user_planets(self, username: str) -> list[dict]:
-        """Get planets owned by a user."""
-        return await self._get(f"/rain/userplanets/{username}") or []
 
     async def get_user_info(self, username: str) -> Optional[dict]:
         """Get user info including company code/name."""
@@ -146,18 +114,6 @@ class FIOAuthError(FIOError):
 
 
 # --- Helper functions ---
-
-
-def extract_building_tickers_from_sites(sites: list[dict]) -> set[str]:
-    """Extract unique building tickers from sites data."""
-    tickers = set()
-    for site in sites:
-        for building in site.get("Buildings", []):
-            # Try both possible field names
-            ticker = building.get("BuildingTicker") or building.get("Ticker")
-            if ticker:
-                tickers.add(ticker)
-    return tickers
 
 
 def extract_active_production(production_lines: list[dict]) -> set[str]:
@@ -278,65 +234,3 @@ def extract_storage_locations(
     ))
 
     return result
-
-
-def get_material_inventory(
-    storages: list[dict], material_ticker: str
-) -> list[dict]:
-    """
-    Get all storages containing a specific material.
-
-    Returns list of dicts with:
-    - addressable_id, type, name (from storage)
-    - amount: quantity of the material in that storage
-    """
-    result = []
-    for storage in storages:
-        items = storage.get("items", {})
-        if material_ticker in items:
-            result.append({
-                "addressable_id": storage["addressable_id"],
-                "type": storage["type"],
-                "name": storage["name"],
-                "amount": items[material_ticker],
-            })
-    return result
-
-
-def build_production_map(sites: list[dict], recipe_outputs: list[dict]) -> dict[str, list[str]]:
-    """
-    Given a user's sites and the recipe output data, determine what they CAN produce.
-    Returns a dict mapping material tickers to list of building tickers that can make them.
-
-    Recipe outputs have format: {'Key': 'SME-AL', 'Material': 'AL', 'Amount': 3}
-    where the Key is "{BuildingTicker}-{RecipeName}"
-    """
-    # Get unique building tickers from all sites
-    user_building_tickers = extract_building_tickers_from_sites(sites)
-
-    # Map recipe outputs to materials
-    # Key format is "BUILDING-RECIPE", e.g., "SME-AL" means Smelter produces AL
-    production_map = {}
-    for output in recipe_outputs:
-        key = output.get("Key", "")
-        material = output.get("Material")
-
-        if not key or not material:
-            continue
-
-        # Extract building ticker from key (everything before first hyphen)
-        parts = key.split("-")
-        if len(parts) < 2:
-            continue
-
-        building_ticker = parts[0]
-
-        if building_ticker not in user_building_tickers:
-            continue
-
-        if material not in production_map:
-            production_map[material] = []
-        if building_ticker not in production_map[material]:
-            production_map[material].append(building_ticker)
-
-    return production_map

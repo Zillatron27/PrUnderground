@@ -10,11 +10,18 @@
     <td class="col-quantity qty-cell">
         {% if listing.id in listing_inventory %}
             {% set inv = listing_inventory[listing.id] %}
-            <span class="qty-value qty-neutral hide-narrow" title="{{ inv.actual }} in stock - {{ inv.reserve }} reserved">
+            {% if inv.actual is not none %}
+                {% set breakdown_title = inv.actual ~ ' in stock - ' ~ inv.reserve ~ ' reserved' %}
+                {% set breakdown = '(' ~ inv.actual ~ ' - ' ~ inv.reserve ~ ')' %}
+            {% else %}
+                {% set breakdown_title = 'FIO stock is at or below the ' ~ inv.reserve ~ ' reserved' %}
+                {% set breakdown = '(≤ ' ~ inv.reserve ~ ' reserved)' %}
+            {% endif %}
+            <span class="qty-value qty-neutral hide-narrow" title="{{ breakdown_title }}">
                 {{ dashboard_qty(inv.available) }}
-                <small class="inventory-detail hide-medium">({{ inv.actual }} - {{ inv.reserve }})</small>
+                <small class="inventory-detail hide-medium">{{ breakdown }}</small>
             </span>
-            <span class="qty-value {{ qty_status_class(get_stock_status(listing)) }} show-narrow" title="{{ inv.actual }} in stock - {{ inv.reserve }} reserved">
+            <span class="qty-value {{ qty_status_class(get_stock_status(listing)) }} show-narrow" title="{{ breakdown_title }}">
                 {{ dashboard_qty(inv.available) }}
             </span>
         {% else %}

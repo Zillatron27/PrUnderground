@@ -232,7 +232,13 @@ async def dashboard_inventory(request: Request, db: Session = Depends(get_db)):
     for listing in user_listings:
         if listing.storage_id is not None and listing.available_quantity is not None:
             reserve = listing.reserve_quantity or 0
-            actual = listing.available_quantity + reserve
+            # Only available (FIO stock minus reserve, floored at 0) is stored.
+            # Above 0 that gives back the FIO stock exactly; at 0 the stock was
+            # somewhere between 0 and the reserve, so no number is shown.
+            if listing.available_quantity > 0 or reserve == 0:
+                actual = listing.available_quantity + reserve
+            else:
+                actual = None
             listing_inventory[listing.id] = {
                 "actual": actual,
                 "reserve": reserve,

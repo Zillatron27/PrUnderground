@@ -121,6 +121,9 @@ class Listing(Base):
     storage_name = Column(String(100), nullable=True)  # Human-readable name (cached)
     reserve_quantity = Column(Integer, nullable=True, default=0)  # Amount to keep in stock
     available_quantity = Column(Integer, nullable=True)  # Computed: actual FIO stock - reserve
+    # When available_quantity was last refreshed from FIO. Set only when this
+    # listing's storage was in FIO's answer, so it shows the figure's real age.
+    stock_synced_at = Column(DateTime, nullable=True)
     low_stock_threshold = Column(Integer, nullable=True, default=10)  # Custom low stock threshold
 
     user = relationship("User", back_populates="listings")
@@ -171,6 +174,8 @@ class Bundle(Base):
     storage_id = Column(String(100), nullable=True)      # FIO AddressableId for FIO_SYNC mode
     storage_name = Column(String(100), nullable=True)    # Cached human-readable name
     available_quantity = Column(Integer, nullable=True)  # Computed for FIO_SYNC mode
+    # When available_quantity was last refreshed from FIO (see Listing.stock_synced_at).
+    stock_synced_at = Column(DateTime, nullable=True)
     ready_quantity = Column(Integer, nullable=True)      # For MADE_TO_ORDER mode
     low_stock_threshold = Column(Integer, nullable=True)  # Optional custom low stock threshold (None = no check)
 

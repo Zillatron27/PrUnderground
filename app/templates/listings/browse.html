@@ -129,7 +129,7 @@
                     <span class="status-wide">{{ status_badge(listing) }}</span>
                     <span class="status-medium">{{ status_dot(listing) }}</span>
                 </td>
-                <td class="col-quantity qty-cell"{% if listing.available_quantity is not none and is_sync_stale(listing.user) %} title="FIO data updated > 1 day ago"{% endif %}>
+                <td class="col-quantity qty-cell"{% if is_sync_stale(listing) %} title="FIO stock not refreshed in over a day"{% endif %}>
                     {{ quantity_display(listing) }}
                 </td>
                 <td class="col-price">{{ price_display(listing, cx_prices) }}</td>

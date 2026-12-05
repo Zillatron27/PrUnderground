@@ -156,9 +156,19 @@ def get_bundle_stock_status(bundle: Bundle) -> Optional[str]:
     return STOCK_IN
 
 
-def is_sync_stale(user, hours: int = 24) -> bool:
-    """Check if user's FIO sync is older than specified hours."""
-    if not user or not user.fio_last_synced:
+def is_sync_stale(item: Listing | Bundle, hours: int = 24) -> bool:
+    """
+    True if a FIO-linked listing or bundle shows a FIO figure older than `hours`.
+
+    Judged on the item's own stock_synced_at (rule R4), not on the owner's
+    fio_last_synced: a sync can succeed while this item's storage was missing
+    from FIO's answer, leaving its figure as old as it was. An item that is
+    not linked to a FIO storage shows no FIO figure and is never stale; a
+    linked one that was never refreshed is.
+    """
+    if item.storage_id is None:
+        return False
+    if item.stock_synced_at is None:
         return True
-    age = datetime.utcnow() - user.fio_last_synced
+    age = datetime.utcnow() - item.stock_synced_at
     return age.total_seconds() > (hours * 3600)

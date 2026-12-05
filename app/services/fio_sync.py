@@ -32,7 +32,8 @@ async def sync_user_fio_data(user: User, db: Session, force: bool = False) -> bo
     Only syncs if force=True OR is_sync_needed() returns True.
 
     Updates:
-    - This user's listings with current available_quantity
+    - This user's listings and FIO_SYNC bundles with current
+      available_quantity and stock_synced_at, where FIO reported their storage
     - user.fio_last_synced timestamp
 
     Returns True if successful (or no sync needed), False if sync failed.
@@ -71,6 +72,12 @@ async def sync_user_fio_data(user: User, db: Session, force: bool = False) -> bo
         for storage in storage_locations:
             storage_inventory[storage["addressable_id"]] = storage["items"]
 
+        # Stale data over no data, shown honestly (domain rule R4): an item
+        # whose linked storage is missing from FIO's answer keeps its last
+        # known available_quantity, and stock_synced_at is set only for items
+        # actually refreshed here, so each figure's age stays visible.
+        synced_at = datetime.utcnow()
+
         # Update this user's listings
         user_listings = db.query(Listing).filter(Listing.user_id == user.id).all()
 
@@ -80,8 +87,7 @@ async def sync_user_fio_data(user: User, db: Session, force: bool = False) -> bo
                 actual = items.get(listing.material_ticker, 0)
                 reserve = listing.reserve_quantity or 0
                 listing.available_quantity = max(0, actual - reserve)
-            # If no storage linked or storage not found, keep existing value
-            # (stale data is better than no data)
+                listing.stock_synced_at = synced_at
 
         # Update FIO_SYNC bundles
         user_bundles = db.query(Bundle).filter(
@@ -99,10 +105,10 @@ async def sync_user_fio_data(user: User, db: Session, force: bool = False) -> bo
                     if available is None or can_make < available:
                         available = can_make
                 bundle.available_quantity = available if available is not None else 0
-            # If no storage linked or storage not found, keep existing value
+                bundle.stock_synced_at = synced_at
 
         # Update sync timestamp
-        user.fio_last_synced = datetime.utcnow()
+        user.fio_last_synced = synced_at
 
         db.commit()
         logger.info(f"FIO sync complete for {user.fio_username}: {len(user_listings)} listings updated")

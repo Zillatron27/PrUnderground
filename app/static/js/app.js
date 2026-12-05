@@ -169,21 +169,8 @@ function setTheme(theme) {
  * Update theme selector UI to show selected state
  */
 function updateThemeSelector(theme) {
-    // Legacy theme options (full row style)
-    const themeOptions = document.querySelectorAll('.theme-option');
-    themeOptions.forEach(function(option) {
-        const input = option.querySelector('input[type="radio"]');
-        if (input && input.value === theme) {
-            option.classList.add('selected');
-            input.checked = true;
-        } else {
-            option.classList.remove('selected');
-            if (input) input.checked = false;
-        }
-    });
-
-    // New palette options (compact horizontal). UI theme options share the
-    // palette-option class for layout but are handled by the UI theme code.
+    // UI theme options share the palette-option class for layout but are
+    // handled by the UI theme code.
     const paletteOptions = document.querySelectorAll('.palette-option:not(.ui-theme-option)');
     paletteOptions.forEach(function(option) {
         const input = option.querySelector('input[type="radio"]');
@@ -201,18 +188,7 @@ function updateThemeSelector(theme) {
  * Initialize theme selector on page load
  */
 function initThemeSelector() {
-    // Legacy theme options
-    const themeOptions = document.querySelectorAll('.theme-option');
-    themeOptions.forEach(function(option) {
-        option.addEventListener('click', function() {
-            const input = this.querySelector('input[type="radio"]');
-            if (input) {
-                setTheme(input.value);
-            }
-        });
-    });
-
-    // New palette options (not the UI theme options, see updateThemeSelector)
+    // Palette options (not the UI theme options, see updateThemeSelector)
     const paletteOptions = document.querySelectorAll('.palette-option:not(.ui-theme-option)');
     paletteOptions.forEach(function(option) {
         option.addEventListener('click', function() {

@@ -25,10 +25,6 @@
     --space-lg: 24px;
     --space-xl: 32px;
     --space-2xl: 48px;
-
-    /* Responsive breakpoints */
-    --bp-narrow: 540px;
-    --bp-medium: 723px;
 }
 
 /* ========================================
@@ -535,19 +531,6 @@ table tbody tr:hover {
     color: var(--accent-primary);
 }
 
-/* Price display */
-.price {
-    font-family: var(--font-mono);
-}
-
-.price-positive {
-    color: var(--color-success);
-}
-
-.price-negative {
-    color: var(--color-error);
-}
-
 /* Notes cell */
 .notes-cell {
     color: var(--text-secondary);
@@ -596,40 +579,10 @@ table tbody tr:hover {
     border: 1px solid color-mix(in srgb, var(--status-out) 30%, transparent);
 }
 
-.badge-available {
-    background: color-mix(in srgb, var(--status-ok) 15%, transparent);
-    color: var(--status-ok);
-    border: 1px solid color-mix(in srgb, var(--status-ok) 30%, transparent);
-}
-
-.badge-low-stock {
-    background: color-mix(in srgb, var(--status-low) 15%, transparent);
-    color: var(--status-low);
-    border: 1px solid color-mix(in srgb, var(--status-low) 30%, transparent);
-}
-
-.badge-out-of-stock {
-    background: color-mix(in srgb, var(--status-out) 15%, transparent);
-    color: var(--status-out);
-    border: 1px solid color-mix(in srgb, var(--status-out) 30%, transparent);
-}
-
-.badge-made-to-order {
-    background: color-mix(in srgb, var(--status-mto) 15%, transparent);
-    color: var(--status-mto);
-    border: 1px solid color-mix(in srgb, var(--status-mto) 30%, transparent);
-}
-
 .qty-unlimited {
     font-size: var(--text-lg);
     font-weight: 600;
     color: var(--status-unlimited);
-}
-
-.qty-ready {
-    font-size: var(--text-xs);
-    color: var(--text-secondary);
-    margin-left: var(--space-xs);
 }
 
 .listing-expired {
@@ -661,38 +614,6 @@ table tbody tr:hover {
     background: color-mix(in srgb, var(--color-success) 10%, transparent);
     border-color: var(--color-success);
     color: var(--color-success);
-}
-
-.alert-warning {
-    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
-    border-color: var(--color-warning);
-    color: var(--color-warning);
-}
-
-.alert-info {
-    background: color-mix(in srgb, var(--color-info) 10%, transparent);
-    border-color: var(--color-info);
-    color: var(--color-info);
-}
-
-/* ========================================
-   Cards/Panels
-   ======================================== */
-.card {
-    background: var(--bg-secondary);
-    border: 1px solid var(--border-subtle);
-    padding: var(--space-md);
-}
-
-.card-header {
-    font-size: var(--text-sm);
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--text-secondary);
-    margin-bottom: var(--space-sm);
-    padding-bottom: var(--space-sm);
-    border-bottom: 1px solid var(--border-subtle);
 }
 
 /* ========================================
@@ -912,17 +833,6 @@ table tbody tr:hover {
 .chip-unit-prefabs.lite { color: #b090a8; }
 .chip-default.lite { color: #50e8e8; }
 
-.chip-more {
-    color: var(--text-tertiary);
-    cursor: default;
-}
-
-.chip-more:hover {
-    background: var(--bg-tertiary);
-    color: var(--text-tertiary);
-    border-color: var(--border-subtle);
-}
-
 /* ========================================
    Discord Preview
    ======================================== */
@@ -1115,10 +1025,6 @@ table tbody tr:hover {
     word-break: break-word;
 }
 
-.discord-preview-error {
-    color: var(--color-error);
-}
-
 .data-list {
     margin-left: var(--space-lg);
     margin-bottom: var(--space-sm);
@@ -1252,13 +1158,6 @@ table tbody tr:hover {
 /* ========================================
    Filter Form (Browse page)
    ======================================== */
-.filter-form {
-    margin-bottom: var(--space-md);
-    background: var(--bg-secondary);
-    padding: var(--space-md);
-    border: 1px solid var(--border-subtle);
-}
-
 .filter-row {
     display: flex;
     gap: var(--space-md);
@@ -1308,15 +1207,6 @@ table tbody tr:hover {
     margin-top: 2px;
     margin-bottom: 0;
     font-size: var(--text-xs);
-}
-
-.filter-actions {
-    display: flex;
-    gap: var(--space-xs);
-}
-
-.filter-actions-group {
-    flex: 0 0 auto;
 }
 
 /* ========================================
@@ -1404,28 +1294,6 @@ table tbody tr:hover {
 
 .price-fields {
     margin-top: var(--space-xs);
-}
-
-/* Live inventory display */
-/* Low and out quantities use the feedback orange and red (--color-warning,
-   --color-error), which in the PrUn preset are a shade off the status-badge
-   colours; every other preset makes them equal. */
-.live-inventory {
-    font-family: var(--font-mono);
-    font-weight: 600;
-    color: var(--status-ok);
-}
-
-.live-inventory.qty-ok {
-    color: var(--status-ok);
-}
-
-.live-inventory.qty-low {
-    color: var(--color-warning);
-}
-
-.live-inventory.qty-out {
-    color: var(--color-error);
 }
 
 /* Qty value colors (browse/profile pages) */
@@ -1576,26 +1444,6 @@ html.force-desktop .nav-links {
     background: transparent !important;
     border: none !important;
     padding: 0 !important;
-}
-
-/* ----------------------------------------
-   Stock Status Dots (narrow mode)
-   ---------------------------------------- */
-.stock-dot {
-    display: none;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    margin-left: var(--space-xs);
-    flex-shrink: 0;
-}
-
-.stock-dot.stock-out {
-    background: var(--color-error);
-}
-
-.stock-dot.stock-low {
-    background: var(--color-warning);
 }
 
 /* ----------------------------------------
@@ -1754,16 +1602,6 @@ html.force-desktop .nav-links {
         display: none;
     }
 
-    /* Show dots instead of badges */
-    .stock-dot {
-        display: inline-block;
-    }
-
-    .badge-out-of-stock,
-    .badge-low-stock {
-        display: none;
-    }
-
     /* Responsive helpers */
     .hide-narrow {
         display: none !important;
@@ -1825,11 +1663,6 @@ html.force-desktop .nav-links {
     /* Hide updated column at narrow - FIO status bar shows freshness */
     .col-updated {
         display: none;
-    }
-
-    /* Tighter padding on browse page elements */
-    .filter-form {
-        padding: var(--space-sm);
     }
 
     .browse-page {
@@ -2001,11 +1834,6 @@ html.force-desktop .nav-links {
         text-overflow: ellipsis;
     }
 
-    /* Hide "(X ready)" on narrow viewport - badge is enough */
-    .qty-ready {
-        display: none;
-    }
-
     /* Full-width container, minimal padding */
     .container {
         padding: 4px;
@@ -2023,7 +1851,6 @@ html.force-desktop .nav-links {
     .my-bundles,
     .profile-listings,
     .profile-bundles,
-    .filter-form,
     .suggestions,
     .discord-export {
         padding: 6px;
@@ -2042,10 +1869,6 @@ html.force-desktop .nav-links {
     }
 
     .browse-page .browse-tabs {
-        margin-bottom: 6px;
-    }
-
-    .browse-page .filter-form {
         margin-bottom: 6px;
     }
 
@@ -2116,11 +1939,6 @@ html.force-desktop .nav-links {
         font-size: 9px;
     }
 
-    /* Compact filter form */
-    .filter-form {
-        padding: 6px;
-    }
-
     .filter-row {
         gap: 4px;
     }
@@ -2137,17 +1955,6 @@ html.force-desktop .nav-links {
     .filter-group select {
         padding: 4px;
         font-size: 11px;
-    }
-
-    /* Filter actions full width */
-    .filter-actions {
-        flex-direction: column;
-        width: 100%;
-    }
-
-    .filter-actions .btn {
-        width: 100%;
-        text-align: center;
     }
 
     /* Minimal form spacing */
@@ -2256,11 +2063,6 @@ html.force-desktop .nav-links {
         width: auto;
     }
 
-    /* Price display compact */
-    .price {
-        font-size: 10px;
-    }
-
     /* Ticker compact */
     .ticker {
         font-size: 10px;
@@ -2296,15 +2098,6 @@ html.force-desktop .nav-links {
     }
 
     /* Hide stock badges, show dots instead */
-    .badge-out-of-stock,
-    .badge-low-stock {
-        display: none;
-    }
-
-    .stock-dot {
-        display: inline-block;
-    }
-
     /* Keep location abbreviated */
     .col-location .hide-medium {
         display: none !important;
@@ -2392,7 +2185,6 @@ html.force-desktop .nav-links {
     .my-bundles,
     .profile-listings,
     .profile-bundles,
-    .filter-form,
     .suggestions,
     .discord-export {
         padding: var(--space-sm);
@@ -2447,94 +2239,8 @@ html.force-desktop .nav-links {
 }
 
 /* ========================================
-   Loading Spinner (APEX-style segmented arc)
+   Loading Spinner
    ======================================== */
-.spinner {
-    --spinner-size: 32px;
-    --spinner-color: var(--accent-brand);
-    --spinner-color-2: var(--accent-primary);
-
-    width: var(--spinner-size);
-    height: var(--spinner-size);
-    position: relative;
-    display: inline-block;
-}
-
-.spinner::before,
-.spinner::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #fff calc(100% - 3px));
-    mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #fff calc(100% - 3px));
-}
-
-/* Yellow segments - top half arc */
-.spinner::before {
-    background: conic-gradient(
-        var(--spinner-color) 0deg,
-        var(--spinner-color) 20deg,
-        transparent 20deg,
-        transparent 30deg,
-        var(--spinner-color) 30deg,
-        var(--spinner-color) 50deg,
-        transparent 50deg,
-        transparent 60deg,
-        var(--spinner-color) 60deg,
-        var(--spinner-color) 80deg,
-        transparent 80deg,
-        transparent 90deg,
-        var(--spinner-color) 90deg,
-        var(--spinner-color) 110deg,
-        transparent 110deg,
-        transparent 120deg,
-        var(--spinner-color) 120deg,
-        var(--spinner-color) 140deg,
-        transparent 140deg,
-        transparent 150deg,
-        var(--spinner-color) 150deg,
-        var(--spinner-color) 170deg,
-        transparent 170deg,
-        transparent 360deg
-    );
-    animation: spinner-rotate 1s linear infinite;
-}
-
-/* Cyan segments - bottom half arc, counter-rotate */
-.spinner::after {
-    background: conic-gradient(
-        transparent 0deg,
-        transparent 180deg,
-        var(--spinner-color-2) 180deg,
-        var(--spinner-color-2) 200deg,
-        transparent 200deg,
-        transparent 210deg,
-        var(--spinner-color-2) 210deg,
-        var(--spinner-color-2) 230deg,
-        transparent 230deg,
-        transparent 240deg,
-        var(--spinner-color-2) 240deg,
-        var(--spinner-color-2) 260deg,
-        transparent 260deg,
-        transparent 270deg,
-        var(--spinner-color-2) 270deg,
-        var(--spinner-color-2) 290deg,
-        transparent 290deg,
-        transparent 300deg,
-        var(--spinner-color-2) 300deg,
-        var(--spinner-color-2) 320deg,
-        transparent 320deg,
-        transparent 330deg,
-        var(--spinner-color-2) 330deg,
-        var(--spinner-color-2) 350deg,
-        transparent 350deg,
-        transparent 360deg
-    );
-    opacity: 0.5;
-    animation: spinner-rotate 1s linear infinite reverse;
-}
-
 @keyframes spinner-rotate {
     to { transform: rotate(360deg); }
 }
@@ -2550,106 +2256,8 @@ html.force-desktop .nav-links {
     mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #fff calc(100% - 2px));
 }
 
-.spinner-lg {
-    --spinner-size: 48px;
-}
-
-.spinner-lg::before,
-.spinner-lg::after {
-    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #fff calc(100% - 4px));
-    mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #fff calc(100% - 4px));
-}
-
 /* ----------------------------------------
-   Option A: Radar Sweep
-   ---------------------------------------- */
-.spinner-radar {
-    --spinner-size: 32px;
-    --spinner-color: var(--accent-brand);
-    width: var(--spinner-size);
-    height: var(--spinner-size);
-    position: relative;
-    display: inline-block;
-}
-
-.spinner-radar::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    background: conic-gradient(
-        transparent 0deg,
-        var(--spinner-color) 0deg,
-        var(--spinner-color) 60deg,
-        transparent 90deg
-    );
-    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #fff calc(100% - 3px));
-    mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #fff calc(100% - 3px));
-    animation: spinner-rotate 0.8s linear infinite;
-}
-
-.spinner-radar::after {
-    content: '';
-    position: absolute;
-    inset: 2px;
-    border-radius: 50%;
-    border: 1px solid var(--accent-primary);
-    opacity: 0.3;
-}
-
-.spinner-radar.spinner-sm { --spinner-size: 16px; }
-.spinner-radar.spinner-sm::before {
-    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #fff calc(100% - 2px));
-    mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #fff calc(100% - 2px));
-}
-.spinner-radar.spinner-lg { --spinner-size: 48px; }
-.spinner-radar.spinner-lg::before {
-    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #fff calc(100% - 4px));
-    mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #fff calc(100% - 4px));
-}
-
-/* ----------------------------------------
-   Option B: Hex Pulse
-   ---------------------------------------- */
-.spinner-hex {
-    --spinner-size: 32px;
-    --spinner-color: var(--accent-brand);
-    --spinner-color-2: var(--accent-primary);
-    width: var(--spinner-size);
-    height: var(--spinner-size);
-    position: relative;
-    display: inline-block;
-}
-
-.spinner-hex::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: var(--spinner-color);
-    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
-    animation: hex-pulse 1.2s ease-in-out infinite, spinner-rotate 3s linear infinite;
-}
-
-.spinner-hex::after {
-    content: '';
-    position: absolute;
-    inset: 4px;
-    background: var(--bg-primary);
-    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
-}
-
-@keyframes hex-pulse {
-    0%, 100% { opacity: 0.4; transform: scale(0.9) rotate(0deg); }
-    50% { opacity: 1; transform: scale(1) rotate(180deg); }
-}
-
-.spinner-hex.spinner-sm { --spinner-size: 16px; }
-.spinner-hex.spinner-sm::after { inset: 2px; }
-.spinner-hex.spinner-lg { --spinner-size: 48px; }
-.spinner-hex.spinner-lg::after { inset: 6px; }
-
-/* ----------------------------------------
-   Option C: Data Stream (Triple Ring)
+   Data Stream (Triple Ring)
    ---------------------------------------- */
 .spinner-data {
     --spinner-size: 32px;
@@ -2690,60 +2298,6 @@ html.force-desktop .nav-links {
 .spinner-data.spinner-sm { --spinner-size: 16px; }
 .spinner-data.spinner-sm::before { inset: 2px; }
 .spinner-data.spinner-sm::after { inset: 4px; }
-.spinner-data.spinner-lg { --spinner-size: 48px; }
-.spinner-data.spinner-lg::before { inset: 5px; }
-.spinner-data.spinner-lg::after { inset: 11px; }
-
-/* ----------------------------------------
-   Option D: Orbit
-   ---------------------------------------- */
-.spinner-orbit {
-    --spinner-size: 32px;
-    --spinner-color: var(--accent-brand);
-    --spinner-color-2: var(--accent-primary);
-    width: var(--spinner-size);
-    height: var(--spinner-size);
-    position: relative;
-    display: inline-block;
-    border-radius: 50%;
-    border: 1px solid var(--border-subtle);
-}
-
-.spinner-orbit::before,
-.spinner-orbit::after {
-    content: '';
-    position: absolute;
-    border-radius: 50%;
-}
-
-.spinner-orbit::before {
-    width: 6px;
-    height: 6px;
-    background: var(--spinner-color);
-    top: -3px;
-    left: calc(50% - 3px);
-    animation: spinner-rotate 0.8s linear infinite;
-    transform-origin: 3px calc(var(--spinner-size) / 2 + 3px);
-    box-shadow: 0 0 6px var(--spinner-color);
-}
-
-.spinner-orbit::after {
-    width: 4px;
-    height: 4px;
-    background: var(--spinner-color-2);
-    top: calc(50% - 2px);
-    left: -2px;
-    animation: spinner-rotate 1.2s linear infinite reverse;
-    transform-origin: calc(var(--spinner-size) / 2 + 2px) 2px;
-    box-shadow: 0 0 4px var(--spinner-color-2);
-}
-
-.spinner-orbit.spinner-sm { --spinner-size: 16px; }
-.spinner-orbit.spinner-sm::before { width: 4px; height: 4px; top: -2px; left: calc(50% - 2px); transform-origin: 2px calc(var(--spinner-size) / 2 + 2px); }
-.spinner-orbit.spinner-sm::after { width: 3px; height: 3px; top: calc(50% - 1.5px); left: -1.5px; transform-origin: calc(var(--spinner-size) / 2 + 1.5px) 1.5px; }
-.spinner-orbit.spinner-lg { --spinner-size: 48px; }
-.spinner-orbit.spinner-lg::before { width: 8px; height: 8px; top: -4px; left: calc(50% - 4px); transform-origin: 4px calc(var(--spinner-size) / 2 + 4px); }
-.spinner-orbit.spinner-lg::after { width: 6px; height: 6px; top: calc(50% - 3px); left: -3px; transform-origin: calc(var(--spinner-size) / 2 + 3px) 3px; }
 
 /* ----------------------------------------
    FIO Loading State
@@ -2761,16 +2315,6 @@ html.force-desktop .nav-links {
     font-size: var(--text-sm);
     text-transform: uppercase;
     letter-spacing: 0.05em;
-}
-
-.fio-error {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-sm);
-    padding: var(--space-lg);
-    color: var(--color-error);
-    font-size: var(--text-sm);
 }
 
 .fio-loading-inline {
@@ -2849,41 +2393,6 @@ html.force-desktop .nav-links {
     display: inline-flex;
 }
 
-/* Loading overlay for sections/cards */
-.loading-overlay {
-    position: absolute;
-    inset: 0;
-    background: color-mix(in srgb, var(--bg-primary) 85%, transparent);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-direction: column;
-    gap: var(--space-sm);
-    z-index: 10;
-}
-
-.loading-overlay .loading-text {
-    font-size: var(--text-xs);
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: var(--text-secondary);
-}
-
-/* Container needs relative positioning for overlay */
-.loading-container {
-    position: relative;
-    min-height: 100px;
-}
-
-/* Inline loading indicator */
-.loading-inline {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-sm);
-    color: var(--text-secondary);
-    font-size: var(--text-sm);
-}
-
 /* Button loading state */
 .btn.loading {
     position: relative;
@@ -2910,44 +2419,6 @@ html.force-desktop .nav-links {
     border-right-color: var(--text-inverse);
 }
 
-/* HTMX loading states */
-.htmx-request .spinner,
-.htmx-request.spinner {
-    display: inline-block;
-}
-
-.htmx-request .hide-on-load {
-    display: none;
-}
-
-.show-on-load {
-    display: none;
-}
-
-.htmx-request .show-on-load {
-    display: inline-flex;
-}
-
-/* Pulse animation for skeleton loading */
-@keyframes pulse {
-    0%, 100% { opacity: 0.4; }
-    50% { opacity: 0.8; }
-}
-
-.skeleton {
-    background: var(--bg-tertiary);
-    animation: pulse 1.5s ease-in-out infinite;
-}
-
-.skeleton-text {
-    height: 1em;
-    margin-bottom: var(--space-xs);
-}
-
-.skeleton-text:last-child {
-    width: 60%;
-}
-
 /* ========================================
    About Page
    ======================================== */
@@ -2966,10 +2437,6 @@ html.force-desktop .nav-links {
 /* ========================================
    Data Management Section
    ======================================== */
-.data-management {
-    margin-top: var(--space-xl);
-}
-
 .data-management-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -3081,25 +2548,6 @@ html.force-desktop .nav-links {
 .error-text {
     color: var(--color-error) !important;
     font-weight: 500;
-}
-
-/* ========================================
-   Danger Zone (Delete actions)
-   ======================================== */
-.danger-zone {
-    margin-top: var(--space-xl);
-    padding: var(--space-md);
-    border: 1px solid var(--color-error);
-    background: color-mix(in srgb, var(--color-error) 5%, transparent);
-}
-
-.danger-zone h3 {
-    font-size: var(--text-sm);
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--color-error);
-    margin-bottom: var(--space-sm);
 }
 
 /* ========================================
@@ -3725,12 +3173,6 @@ html.force-desktop .nav-links {
     margin-top: var(--space-md);
 }
 
-.theme-options {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-sm);
-}
-
 .theme-option {
     display: flex;
     align-items: center;
@@ -3754,91 +3196,6 @@ html.force-desktop .nav-links {
 .theme-option input[type="radio"] {
     display: none;
 }
-
-.theme-radio-dot {
-    width: 18px;
-    height: 18px;
-    border: 2px solid var(--text-tertiary);
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
-
-.theme-option.selected .theme-radio-dot {
-    border-color: var(--accent-brand);
-}
-
-.theme-radio-dot::after {
-    content: '';
-    width: 8px;
-    height: 8px;
-    background: var(--accent-brand);
-    border-radius: 50%;
-    opacity: 0;
-    transition: opacity 0.15s ease;
-}
-
-.theme-option.selected .theme-radio-dot::after {
-    opacity: 1;
-}
-
-.theme-content {
-    flex: 1;
-}
-
-.theme-name {
-    color: var(--text-primary);
-    font-weight: 600;
-    font-size: var(--text-sm);
-    margin-bottom: 2px;
-}
-
-.theme-desc {
-    color: var(--text-secondary);
-    font-size: var(--text-xs);
-}
-
-.theme-preview {
-    display: flex;
-    gap: 4px;
-    flex-shrink: 0;
-}
-
-.theme-preview-tile {
-    display: inline-block;
-    padding: 2px 6px;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 600;
-    text-shadow: 1px 1px 1px rgba(0,0,0,0.5);
-}
-
-/* Literal on purpose: rPrUn material palette (see Material Tile Styles). */
-/* Theme preview tiles - rPrun */
-.theme-preview-rprun-agri { background: linear-gradient(135deg, #003800, #0a4708); color: #8bb37b; }
-.theme-preview-rprun-cons { background: linear-gradient(135deg, #a62c2a, #ba363c); color: #ff989e; }
-.theme-preview-rprun-fuel { background: linear-gradient(135deg, #548d22, #6ba23c); color: #cbfaa3; }
-.theme-preview-rprun-liq { background: linear-gradient(135deg, #67a8da, #6098c3); color: #f1ffff; }
-.theme-preview-rprun-plas { background: linear-gradient(135deg, #791f62, #92387b); color: #f89ee1; }
-
-/* Theme preview tiles - Default PrUn */
-.theme-preview-default-agri { background: linear-gradient(135deg, #781010, #c83030); color: #e86060; }
-.theme-preview-default-cons { background: linear-gradient(135deg, #943838, #e06868); color: #f89898; }
-.theme-preview-default-fuel { background: linear-gradient(135deg, #1a8a1a, #40e040); color: #80f080; }
-.theme-preview-default-liq { background: linear-gradient(135deg, #8aa8c0, #d0e8f8); color: #f0f8ff; }
-.theme-preview-default-plas { background: linear-gradient(135deg, #901840, #e04078); color: #f080a8; }
-
-/* Theme preview tiles - High Contrast */
-.theme-preview-contrast-agri { background: #2d5a2d; color: #90ee90; }
-.theme-preview-contrast-cons { background: #8b0000; color: #ff6b6b; }
-.theme-preview-contrast-fuel { background: #228b22; color: #98fb98; }
-.theme-preview-contrast-liq { background: #1e90ff; color: #ffffff; }
-.theme-preview-contrast-plas { background: #9932cc; color: #dda0dd; }
-
-/* Theme preview tiles - Monochrome */
-.theme-preview-mono { background: #2a2a3c; color: #c8c8d0; border: 1px solid #3a3a4c; }
 
 /* ========================================
    Status Badges and Dots (Feature 1)
@@ -4219,14 +3576,6 @@ html.force-desktop .nav-links {
 .chip.lite:hover {
     background: transparent !important;
     filter: brightness(1.2);
-}
-
-/* Theme preview tiles - Lite style */
-.theme-preview-tile.lite {
-    background: transparent !important;
-    text-shadow: none;
-    border: none;
-    border-bottom: 2px solid currentColor;
 }
 
 /* ========================================

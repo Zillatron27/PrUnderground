@@ -3173,30 +3173,6 @@ html.force-desktop .nav-links {
     margin-top: var(--space-md);
 }
 
-.theme-option {
-    display: flex;
-    align-items: center;
-    gap: var(--space-sm);
-    padding: var(--space-sm) var(--space-md);
-    background: var(--bg-tertiary);
-    border: 2px solid transparent;
-    cursor: pointer;
-    transition: all 0.15s ease;
-}
-
-.theme-option:hover {
-    background: var(--bg-highlight);
-}
-
-.theme-option.selected {
-    border-color: var(--accent-brand);
-    background: color-mix(in srgb, var(--accent-brand) 5%, transparent);
-}
-
-.theme-option input[type="radio"] {
-    display: none;
-}
-
 /* ========================================
    Status Badges and Dots (Feature 1)
    ======================================== */

@@ -3505,6 +3505,7 @@ html.force-desktop .nav-links {
 }
 
 .copy-btn {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -3526,9 +3527,27 @@ html.force-desktop .nav-links {
     color: var(--accent-primary);
 }
 
+/* "Copied" is shown by a check mark in place of the copy icon as well as
+   by the colour, in the same box. */
 .copy-btn.copied {
     opacity: 1;
     color: var(--color-success);
+}
+
+.copy-btn.copied svg {
+    visibility: hidden;
+}
+
+.copy-btn.copied::before {
+    content: "\2713" / "";
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--text-sm);
+    font-weight: 700;
+    line-height: 1;
 }
 
 /* Profile page contact block */

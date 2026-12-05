@@ -8,6 +8,7 @@ Provides manual refresh capability.
 from datetime import datetime, timedelta
 from typing import Optional, Any
 from dataclasses import dataclass
+from .clock import utc_now
 
 # Default cache TTL: 10 minutes
 DEFAULT_TTL_SECONDS = 600
@@ -22,7 +23,7 @@ class CacheEntry:
     stored_at: datetime
 
     def is_expired(self) -> bool:
-        return datetime.utcnow() >= self.expires_at
+        return utc_now() >= self.expires_at
 
 
 @dataclass
@@ -53,7 +54,7 @@ class FIOCache:
 
     def _make_entry(self, data: Any) -> CacheEntry:
         """Create a cache entry with TTL."""
-        now = datetime.utcnow()
+        now = utc_now()
         return CacheEntry(
             data=data,
             expires_at=now + timedelta(seconds=self.ttl_seconds),
@@ -100,7 +101,7 @@ class FIOCache:
         that fetch fails (stale data over no data).
         """
         cache = self._get_user_cache(username)
-        now = datetime.utcnow()
+        now = utc_now()
         for entry in (cache.suggestions, cache.storage_locations):
             if entry is not None:
                 entry.expires_at = now

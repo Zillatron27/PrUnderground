@@ -25,6 +25,7 @@ from ..display_flags import redirect_to
 from ..services.telemetry import increment_stat, Metrics
 from ..template_utils import templates, render_template
 from .auth import get_current_user, login_required, require_user
+from ..clock import utc_now
 
 router = APIRouter()
 
@@ -73,7 +74,7 @@ async def browse_listings(
     db: Session = Depends(get_db),
 ):
     """Browse all listings, optionally filtered. Materials datalist loaded via HTMX."""
-    now = datetime.utcnow()
+    now = utc_now()
     query = db.query(Listing).join(User)
 
     # Filter out expired listings

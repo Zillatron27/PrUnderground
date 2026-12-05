@@ -1,5 +1,4 @@
 import logging
-from datetime import datetime
 from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 
@@ -31,6 +30,7 @@ from .services.planet_sync import sync_planets, is_planet_sync_needed
 from .services.cx_sync import get_cx_prices_bulk, get_sync_age_string as get_cx_sync_age
 from .services.telemetry import increment_stat, Metrics
 from .scheduler import start_scheduler, stop_scheduler
+from .clock import utc_now
 
 # App version - single source of truth
 __version__ = "1.1.3"
@@ -190,7 +190,7 @@ async def dashboard(request: Request, db: Session = Depends(get_db)):
             "listings": user_listings,
             "bundles": user_bundles,
             "format_price": format_price,
-            "now": datetime.utcnow(),
+            "now": utc_now(),
             "cx_prices": cx_prices,
             "cx_sync_age": cx_sync_age,
             "material_categories": material_categories,
@@ -262,7 +262,7 @@ async def dashboard_inventory(request: Request, db: Session = Depends(get_db)):
             "listings": user_listings,
             "listing_inventory": listing_inventory,
             "format_price": format_price,
-            "now": datetime.utcnow(),
+            "now": utc_now(),
             "cx_prices": cx_prices,
             "material_categories": material_categories,
         },

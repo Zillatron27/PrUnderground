@@ -19,6 +19,7 @@ from ..services.planet_sync import get_all_locations_from_db
 from ..services.fio_lookup import load_storage_locations
 from .auth import get_current_user, login_required, require_user
 from .listings import render_storages_select
+from ..clock import utc_now
 
 router = APIRouter()
 
@@ -30,7 +31,7 @@ async def browse_bundles(
     db: Session = Depends(get_db),
 ):
     """Browse all bundles, optionally filtered by location."""
-    now = datetime.utcnow()
+    now = utc_now()
     query = db.query(Bundle).join(User)
 
     # Filter out expired bundles

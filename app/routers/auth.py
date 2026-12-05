@@ -17,6 +17,7 @@ from ..encryption import encrypt_api_key, decrypt_api_key, ApiKeyDecryptionError
 from ..rate_limit import limiter
 from ..secret_config import require_secret
 from ..services.telemetry import increment_stat, Metrics
+from ..clock import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -465,13 +466,12 @@ async def preview_discord_template(
     if not user:
         return HTMLResponse("<div class='preview-error'>Not logged in</div>", status_code=401)
 
-    from datetime import datetime
     from sqlalchemy import or_
     from ..services.discord_format import render_discord
 
     # Get user's active listings for preview (not expired)
     from ..models import Listing
-    now = datetime.utcnow()
+    now = utc_now()
     listings = db.query(Listing).filter(
         Listing.user_id == user.id,
         or_(Listing.expires_at.is_(None), Listing.expires_at > now)

@@ -8,7 +8,6 @@ Supports multiple data types with versioned schemas:
 Future types can be added (e.g., rprun-action-package for RPrUn integration).
 """
 
-from datetime import datetime
 from enum import Enum
 from typing import Optional, TypeVar
 
@@ -18,6 +17,7 @@ from sqlalchemy.orm import Session
 from ..models import User, Listing, Bundle, BundleItem
 from ..schemas import BundleImport, ListingImport, describe_validation_error
 from ..utils import clear_fio_quantity_if_relinked
+from ..clock import utc_now
 
 
 # Current schema version - increment when making breaking changes
@@ -93,7 +93,7 @@ def export_backup(user: User) -> dict:
     return {
         "type": "prunderground-backup",
         "version": SCHEMA_VERSION,
-        "exported_at": datetime.utcnow().isoformat() + "Z",
+        "exported_at": utc_now().isoformat() + "Z",
         "user": {
             "fio_username": user.fio_username,
             "company_code": user.company_code,
@@ -290,7 +290,7 @@ def _apply_listings(
                 clear_fio_quantity_if_relinked(existing, updates["storage_id"])
             for field, value in updates.items():
                 setattr(existing, field, value)
-            existing.updated_at = datetime.utcnow()
+            existing.updated_at = utc_now()
             result.updated += 1
         else:
             db.add(Listing(user_id=user.id, **record.model_dump()))
@@ -327,7 +327,7 @@ def _apply_bundles(
                 setattr(existing, field, value)
             # Assigning the collection lets delete-orphan remove the old items.
             existing.items = items
-            existing.updated_at = datetime.utcnow()
+            existing.updated_at = utc_now()
             result.updated += 1
         else:
             bundle = Bundle(user_id=user.id, **record.model_dump(exclude={"items"}))
@@ -368,5 +368,5 @@ def _is_version_compatible(version: object) -> bool:
 
 def get_export_filename(export_type: str, username: str) -> str:
     """Generate a filename for an export."""
-    timestamp = datetime.utcnow().strftime("%Y%m%d-%H%M%S")
+    timestamp = utc_now().strftime("%Y%m%d-%H%M%S")
     return f"{export_type}-{username}-{timestamp}.json"

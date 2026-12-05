@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from ..fio_client import FIOClient, FIOError
 from ..models import Exchange
+from ..clock import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +76,7 @@ async def sync_exchange_prices(db: Session) -> tuple[int, int]:
                 existing.price_ask = price_ask
                 existing.price_bid = price_bid
                 existing.price_average = price_average
-                existing.updated_at = datetime.utcnow()
+                existing.updated_at = utc_now()
                 updated += 1
             else:
                 # Insert new record
@@ -145,7 +146,7 @@ def get_sync_age_string(db: Session) -> str:
     if not last_sync:
         return "never synced"
 
-    age = datetime.utcnow() - last_sync
+    age = utc_now() - last_sync
     seconds = age.total_seconds()
 
     if seconds < 60:

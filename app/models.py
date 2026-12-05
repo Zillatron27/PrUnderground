@@ -1,4 +1,3 @@
-from datetime import datetime
 from typing import Optional
 
 from sqlalchemy import (
@@ -21,6 +20,7 @@ from sqlalchemy.sql.elements import ColumnElement
 import enum
 
 from .database import Base
+from .clock import utc_now
 
 
 class PriceType(enum.Enum):
@@ -58,8 +58,8 @@ class User(Base):
     discord_template = Column(Text, nullable=True)  # Custom Discord copy format template
     color_palette = Column(String(20), nullable=True)  # Theme color palette preference
     tile_style = Column(String(20), nullable=True)  # Tile style preference (filled/lite)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=utc_now)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
 
     listings = relationship("Listing", back_populates="user", cascade="all, delete-orphan")
     bundles = relationship("Bundle", back_populates="user", cascade="all, delete-orphan")
@@ -79,8 +79,8 @@ class Listing(Base):
     location = Column(String(50), nullable=True)  # Planet or station
     listing_type = Column(SQLEnum(ListingType), nullable=False, default=ListingType.STANDING)
     notes = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=utc_now)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
     expires_at = Column(DateTime, nullable=True)
 
     # Live inventory tracking from FIO storage
@@ -133,8 +133,8 @@ class Bundle(Base):
     listing_type = Column(SQLEnum(ListingType), nullable=False, default=ListingType.STANDING)
     expires_at = Column(DateTime, nullable=True)  # For special listings
     notes = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=utc_now)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
 
     # Stock mode and inventory tracking
     stock_mode = Column(SQLEnum(BundleStockMode), nullable=False, default=BundleStockMode.MANUAL)
@@ -175,7 +175,7 @@ class Material(Base):
     category_id = Column(String(50), nullable=True)
     weight = Column(Float, nullable=True)
     volume = Column(Float, nullable=True)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
 
 
 class Planet(Base):
@@ -189,7 +189,7 @@ class Planet(Base):
     natural_id = Column(String(20), nullable=True)  # e.g., "UV-351a"
     system_name = Column(String(100), nullable=True)
     is_station = Column(Integer, default=0)  # 1 for CX stations, 0 for planets
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
 
 
 class Exchange(Base):
@@ -203,7 +203,7 @@ class Exchange(Base):
     price_ask = Column(Float, nullable=True)  # Lowest ask price
     price_bid = Column(Float, nullable=True)  # Highest bid price
     price_average = Column(Float, nullable=True)  # Average/market price
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
 
     __table_args__ = (
         UniqueConstraint('material_ticker', 'exchange_code', name='uix_exchange_material'),

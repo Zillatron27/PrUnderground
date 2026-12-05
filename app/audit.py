@@ -6,12 +6,12 @@ Logs security-relevant actions to an SQLite table for compliance and debugging.
 
 import json
 import logging
-from datetime import datetime
 from typing import Optional, Any
 from sqlalchemy import Column, Integer, String, DateTime, Text
 from sqlalchemy.orm import Session
 
 from .database import Base
+from .clock import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +21,7 @@ class AuditLog(Base):
     __tablename__ = "audit_log"
 
     id = Column(Integer, primary_key=True, index=True)
-    timestamp = Column(DateTime, default=datetime.utcnow, index=True)
+    timestamp = Column(DateTime, default=utc_now, index=True)
     user_id = Column(Integer, nullable=True, index=True)
     action = Column(String(50), nullable=False, index=True)
     entity_type = Column(String(50), nullable=True)

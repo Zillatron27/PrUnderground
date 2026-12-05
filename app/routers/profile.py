@@ -1,4 +1,3 @@
-from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from sqlalchemy.orm import Session
@@ -12,6 +11,7 @@ from ..services.material_sync import get_material_category_map
 from ..services.telemetry import increment_stat, Metrics
 from ..template_utils import render_template
 from .auth import get_current_user
+from ..clock import utc_now
 
 router = APIRouter()
 
@@ -27,7 +27,7 @@ async def public_profile(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    now = datetime.utcnow()
+    now = utc_now()
     listings = (
         db.query(Listing)
         .filter(Listing.user_id == user.id)
@@ -79,7 +79,7 @@ async def discord_copy(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    now = datetime.utcnow()
+    now = utc_now()
     listings = (
         db.query(Listing)
         .filter(Listing.user_id == user.id)

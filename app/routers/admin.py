@@ -35,7 +35,7 @@ def require_admin(request: Request, db: Session = Depends(get_db)) -> User:
 async def admin_stats(
     request: Request,
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """Admin statistics dashboard."""
     user = require_admin(request, db)
 
@@ -84,7 +84,7 @@ async def force_cx_sync(
     request: Request,
     csrf_token: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-):
+) -> str:
     """Force an immediate CX price sync."""
     await verify_csrf(request, csrf_token)
     user = require_admin(request, db)
@@ -111,7 +111,7 @@ async def restart_container(
     request: Request,
     csrf_token: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-):
+) -> str:
     """Restart the container by exiting cleanly."""
     await verify_csrf(request, csrf_token)
     user = require_admin(request, db)
@@ -121,7 +121,7 @@ async def restart_container(
     # Return response first, then exit
     import asyncio
 
-    async def delayed_exit():
+    async def delayed_exit() -> None:
         await asyncio.sleep(0.5)
         logger.info("Exiting process for restart...")
         os._exit(0)

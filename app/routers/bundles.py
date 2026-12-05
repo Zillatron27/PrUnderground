@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request, Form, Query
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 from typing import Any, Optional
 
@@ -29,7 +29,7 @@ async def browse_bundles(
     request: Request,
     location: Optional[str] = Query(None),
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """Browse all bundles, optionally filtered by location."""
     now = utc_now()
     query = db.query(Bundle).join(User)
@@ -74,7 +74,7 @@ async def get_bundle_detail(
     request: Request,
     bundle_id: int,
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """HTMX endpoint: Get bundle detail modal content."""
     bundle = db.query(Bundle).filter(Bundle.id == bundle_id).first()
 
@@ -92,7 +92,7 @@ async def get_bundle_detail(
 async def new_bundle_form(
     request: Request,
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """Show the new bundle form."""
     user = require_user(request, db)
 
@@ -117,7 +117,7 @@ async def get_item_row(
     request: Request,
     index: int = Query(...),
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """HTMX endpoint: Get a new item row for dynamic form."""
     require_user(request, db)
 
@@ -136,7 +136,7 @@ async def get_item_row(
 async def get_locations_datalist(
     request: Request,
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """HTMX endpoint: Get all locations for datalist from database."""
     locations = get_all_locations_from_db(db)
 
@@ -152,7 +152,7 @@ async def get_storages_select(
     request: Request,
     db: Session = Depends(get_db),
     selected: Optional[str] = Query(None),
-):
+) -> HTMLResponse:
     """HTMX endpoint: Get storage locations for dropdown (cached)."""
     user = require_user(request, db)
     return await render_storages_select(request, user, db, selected)
@@ -267,7 +267,7 @@ async def create_bundle(
     low_stock_threshold: Optional[int] = Form(None),
     csrf_token: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-):
+) -> RedirectResponse:
     """Create a new bundle with items."""
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
@@ -317,7 +317,7 @@ async def edit_bundle_form(
     request: Request,
     bundle_id: int,
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """Show the edit form for a bundle."""
     user = require_user(request, db)
     bundle = db.query(Bundle).filter(Bundle.id == bundle_id).first()
@@ -364,7 +364,7 @@ async def update_bundle(
     low_stock_threshold: Optional[int] = Form(None),
     csrf_token: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-):
+) -> RedirectResponse:
     """Update an existing bundle."""
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
@@ -423,7 +423,7 @@ async def get_inventory_preview(
     storage_id: str = Query(...),
     items: str = Query(...),
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """HTMX endpoint: Get inventory preview for bundle items."""
     import json
 
@@ -498,7 +498,7 @@ async def delete_bundle(
     bundle_id: int,
     csrf_token: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-):
+) -> RedirectResponse:
     """Delete a bundle."""
     await verify_csrf(request, csrf_token)
     user = require_user(request, db)

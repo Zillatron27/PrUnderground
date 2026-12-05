@@ -21,7 +21,7 @@ async def public_profile(
     request: Request,
     username: str,
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """Public profile page showing a user's listings."""
     user = db.query(User).filter(User.fio_username == username).first()
     if not user:
@@ -73,7 +73,7 @@ async def discord_copy(
     request: Request,
     username: str,
     db: Session = Depends(get_db),
-):
+) -> str:
     """Generate Discord-formatted text for copy/paste using user's custom template."""
     user = db.query(User).filter(User.fio_username == username).first()
     if not user:

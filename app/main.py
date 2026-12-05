@@ -1,4 +1,5 @@
 import logging
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 
@@ -6,6 +7,7 @@ load_dotenv()
 
 from fastapi import FastAPI, Request, Depends, Form
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import RequestResponseEndpoint
 from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from sqlalchemy.orm import Session
@@ -47,7 +49,7 @@ Base.metadata.create_all(bind=engine)
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Startup: sync materials and planets if needed
     from .database import SessionLocal
     db = SessionLocal()
@@ -101,7 +103,7 @@ app.state.limiter = limiter
 
 # Custom rate limit exceeded handler
 @app.exception_handler(RateLimitExceeded)
-async def rate_limit_handler(request: Request, exc: RateLimitExceeded):
+async def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> PlainTextResponse:
     return PlainTextResponse(
         content=f"Rate limit exceeded. Please try again later. Limit: {exc.detail}",
         status_code=429,
@@ -110,7 +112,7 @@ async def rate_limit_handler(request: Request, exc: RateLimitExceeded):
 
 # Middleware to allow embedding in APEX (Refined PrUn's XIT WEB command)
 @app.middleware("http")
-async def frame_headers(request: Request, call_next):
+async def frame_headers(request: Request, call_next: RequestResponseEndpoint) -> Response:
     response: Response = await call_next(request)
     response.headers["Content-Security-Policy"] = (
         "frame-ancestors 'self' https://apex.prosperousuniverse.com "
@@ -131,7 +133,7 @@ app.include_router(data.router)
 
 
 @app.get("/")
-async def home(request: Request, db: Session = Depends(get_db)):
+async def home(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
     """Home page."""
     current_user = get_current_user(request, db)
     return render_template(
@@ -142,7 +144,7 @@ async def home(request: Request, db: Session = Depends(get_db)):
 
 
 @app.get("/about")
-async def about(request: Request, db: Session = Depends(get_db)):
+async def about(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
     """About page."""
     current_user = get_current_user(request, db)
     return render_template(
@@ -153,7 +155,7 @@ async def about(request: Request, db: Session = Depends(get_db)):
 
 
 @app.get("/dashboard")
-async def dashboard(request: Request, db: Session = Depends(get_db)):
+async def dashboard(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
     """User dashboard - reads from DB, FIO sync triggered via HTMX."""
     user = require_user(request, db)
 
@@ -199,7 +201,7 @@ async def dashboard(request: Request, db: Session = Depends(get_db)):
 
 
 @app.get("/api/dashboard/suggestions", response_class=HTMLResponse)
-async def dashboard_suggestions(request: Request, db: Session = Depends(get_db)):
+async def dashboard_suggestions(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
     """HTMX endpoint: Fetch production suggestions (cached)."""
     user = require_user(request, db)
     lookup = await load_production_suggestions(user)
@@ -218,7 +220,7 @@ async def dashboard_suggestions(request: Request, db: Session = Depends(get_db))
 
 
 @app.get("/api/dashboard/inventory", response_class=HTMLResponse)
-async def dashboard_inventory(request: Request, db: Session = Depends(get_db)):
+async def dashboard_inventory(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
     """HTMX endpoint: Sync FIO data and return inventory table."""
     user = require_user(request, db)
 
@@ -271,7 +273,7 @@ async def dashboard_inventory(request: Request, db: Session = Depends(get_db)):
 
 
 @app.get("/api/dashboard/status", response_class=HTMLResponse)
-async def dashboard_status(request: Request, db: Session = Depends(get_db)):
+async def dashboard_status(request: Request, db: Session = Depends(get_db)) -> str:
     """HTMX endpoint: Get current FIO sync status."""
     user = require_user(request, db)
     staleness = get_sync_staleness(user)
@@ -295,7 +297,7 @@ async def refresh_fio_data(
     request: Request,
     csrf_token: str = Form(None),
     db: Session = Depends(get_db),
-):
+) -> str:
     """Force refresh FIO data from API."""
     await verify_csrf(request, csrf_token)
     user = require_user(request, db)
@@ -319,6 +321,6 @@ async def refresh_fio_data(
 
 
 @app.get("/health")
-async def health():
+async def health() -> dict[str, str]:
     """Health check endpoint."""
     return {"status": "ok"}

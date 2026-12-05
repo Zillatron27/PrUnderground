@@ -1,6 +1,6 @@
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request, Form, Query
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 from typing import Optional
 
@@ -72,7 +72,7 @@ async def browse_listings(
     location: Optional[str] = Query(None),
     sort: Optional[str] = Query(None),
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """Browse all listings, optionally filtered. Materials datalist loaded via HTMX."""
     now = utc_now()
     query = db.query(Listing).join(User)
@@ -178,7 +178,7 @@ async def get_materials_datalist(
     request: Request,
     category: Optional[str] = Query(None),
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """HTMX endpoint: Get all materials for datalist from database."""
     all_materials = get_all_materials_from_db(db, category=category)
 
@@ -193,7 +193,7 @@ async def get_materials_datalist(
 async def get_locations_datalist(
     request: Request,
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """HTMX endpoint: Get all locations for datalist from database."""
     locations = get_all_locations_from_db(db)
 
@@ -208,7 +208,7 @@ async def get_locations_datalist(
 async def new_listing_form(
     request: Request,
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """Show the new listing form. FIO data loaded via HTMX."""
     user = require_user(request, db)
 
@@ -226,7 +226,7 @@ async def new_listing_form(
 
 
 @router.get("/api/suggestions", response_class=HTMLResponse)
-async def get_suggestions_datalist(request: Request, db: Session = Depends(get_db)):
+async def get_suggestions_datalist(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
     """HTMX endpoint: Get production suggestions for material picker (cached)."""
     user = require_user(request, db)
     # A datalist has nowhere to show a note, so a stale copy is simply used.
@@ -293,7 +293,7 @@ async def get_storages_select(
     request: Request,
     db: Session = Depends(get_db),
     selected: Optional[str] = Query(None),
-):
+) -> HTMLResponse:
     """HTMX endpoint: Get storage locations for dropdown (cached)."""
     user = require_user(request, db)
     return await render_storages_select(request, user, db, selected)
@@ -380,7 +380,7 @@ async def create_listing(
     expires_at: Optional[str] = Form(None),
     csrf_token: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-):
+) -> RedirectResponse:
     """Create a new listing."""
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
@@ -428,7 +428,7 @@ async def edit_listing_form(
     request: Request,
     listing_id: int,
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """Show the edit form for a listing. FIO data loaded via HTMX."""
     user = require_user(request, db)
     listing = db.query(Listing).filter(Listing.id == listing_id).first()
@@ -472,7 +472,7 @@ async def update_listing(
     expires_at: Optional[str] = Form(None),
     csrf_token: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-):
+) -> RedirectResponse:
     """Update an existing listing."""
     await verify_csrf(request, csrf_token)
 
@@ -528,7 +528,7 @@ async def delete_listing(
     listing_id: int,
     csrf_token: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-):
+) -> RedirectResponse:
     """Delete a listing."""
     await verify_csrf(request, csrf_token)
     user = require_user(request, db)

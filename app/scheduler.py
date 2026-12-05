@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 _scheduler: Optional[AsyncIOScheduler] = None
 
 
-async def sync_exchange_prices_job():
+async def sync_exchange_prices_job() -> None:
     """Job to sync CX prices from FIO."""
     from .database import SessionLocal
     from .services.cx_sync import sync_exchange_prices
@@ -37,7 +37,7 @@ def get_scheduler() -> AsyncIOScheduler:
     return _scheduler
 
 
-def start_scheduler():
+def start_scheduler() -> None:
     """Start the background scheduler with all configured jobs."""
     scheduler = get_scheduler()
 
@@ -62,7 +62,7 @@ def start_scheduler():
     asyncio.create_task(sync_exchange_prices_job())
 
 
-def stop_scheduler():
+def stop_scheduler() -> None:
     """Stop the background scheduler gracefully."""
     global _scheduler
     if _scheduler is not None and _scheduler.running:

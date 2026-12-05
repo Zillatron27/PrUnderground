@@ -1,6 +1,6 @@
 import logging
 from fastapi import APIRouter, Depends, HTTPException, Request, Form
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from typing import Optional
@@ -90,7 +90,7 @@ async def require_key_owned_by(client: FIOClient, fio_username: str) -> None:
 
 
 @router.get("/login", response_class=HTMLResponse)
-async def login_page(request: Request):
+async def login_page(request: Request) -> HTMLResponse:
     """Show the login page - just asks for username first."""
     return render_template(
         request,
@@ -106,7 +106,7 @@ async def check_user(
     fio_username: str = Form(...),
     csrf_token: str = Form(None),
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """
     Step 1: Check if user exists, then prompt for API key.
     Always requires the user to provide their API key to authenticate.
@@ -137,7 +137,7 @@ async def connect_fio(
     fio_api_key: str = Form(...),
     csrf_token: str = Form(None),
     db: Session = Depends(get_db),
-):
+) -> Response:
     """
     Step 2: Verify API key and create/update user.
     """
@@ -245,7 +245,7 @@ async def connect_fio(
 async def account_page(
     request: Request,
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """Show account settings and stored info."""
     user = get_current_user(request, db)
     if not user:
@@ -285,7 +285,7 @@ async def refresh_api_key(
     fio_api_key: str = Form(...),
     csrf_token: str = Form(None),
     db: Session = Depends(get_db),
-):
+) -> Response:
     """Update the stored API key."""
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
@@ -350,7 +350,7 @@ async def update_contact_info(
     discord_username: Optional[str] = Form(None),
     csrf_token: str = Form(None),
     db: Session = Depends(get_db),
-):
+) -> RedirectResponse:
     """Update the user's contact information (MD name and Discord username)."""
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
@@ -380,7 +380,7 @@ async def update_discord_template(
     discord_template: Optional[str] = Form(None),
     csrf_token: str = Form(None),
     db: Session = Depends(get_db),
-):
+) -> Response:
     """Update the user's Discord template."""
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
@@ -460,7 +460,7 @@ async def preview_discord_template(
     request: Request,
     discord_template: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """Render a preview of the Discord template with the user's listings."""
     user = get_current_user(request, db)
     if not user:
@@ -507,7 +507,7 @@ async def logout(
     request: Request,
     csrf_token: str = Form(None),
     db: Session = Depends(get_db),
-):
+) -> RedirectResponse:
     """
     Log out the current user on every device.
 

@@ -26,7 +26,7 @@ def check_column_exists(table_name: str, column_name: str) -> bool:
     return column_name in columns
 
 
-def main():
+def main() -> None:
     """Add price_cx_is_absolute column if it doesn't exist."""
     if check_column_exists("listings", "price_cx_is_absolute"):
         print("Column 'price_cx_is_absolute' already exists. No migration needed.")

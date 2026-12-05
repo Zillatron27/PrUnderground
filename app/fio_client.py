@@ -16,7 +16,7 @@ class FIOClient:
         self.api_key = api_key
         self._client = httpx.AsyncClient(timeout=30.0)
 
-    async def close(self):
+    async def close(self) -> None:
         await self._client.aclose()
 
     def _get_headers(self) -> dict:

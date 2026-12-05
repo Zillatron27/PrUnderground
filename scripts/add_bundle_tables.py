@@ -29,7 +29,7 @@ def check_table_exists(table_name: str) -> bool:
     return table_name in inspector.get_table_names()
 
 
-def main():
+def main() -> None:
     """Add bundle tables if they don't exist."""
     bundles_exists = check_table_exists("bundles")
     bundle_items_exists = check_table_exists("bundle_items")

@@ -33,7 +33,7 @@ def is_already_encrypted(key: str) -> bool:
     return key.startswith("gAAAAA")
 
 
-def migrate_keys():
+def migrate_keys() -> None:
     """Encrypt all plaintext FIO API keys in the database."""
     db = SessionLocal()
     try:

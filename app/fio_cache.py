@@ -68,7 +68,7 @@ class FIOCache:
             return cache.suggestions.data
         return None
 
-    def set_suggestions(self, username: str, data: list):
+    def set_suggestions(self, username: str, data: list) -> None:
         """Cache suggestions."""
         cache = self._get_user_cache(username)
         cache.suggestions = self._make_entry(data)
@@ -80,7 +80,7 @@ class FIOCache:
             return cache.storage_locations.data
         return None
 
-    def set_storage_locations(self, username: str, data: list):
+    def set_storage_locations(self, username: str, data: list) -> None:
         """Cache storage locations."""
         cache = self._get_user_cache(username)
         cache.storage_locations = self._make_entry(data)

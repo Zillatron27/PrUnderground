@@ -25,7 +25,7 @@ def check_table_exists(table_name: str) -> bool:
     return table_name in inspector.get_table_names()
 
 
-def main():
+def main() -> None:
     """Create exchanges table if it doesn't exist."""
     if check_table_exists("exchanges"):
         print("Table 'exchanges' already exists. No migration needed.")

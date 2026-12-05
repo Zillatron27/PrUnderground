@@ -29,7 +29,7 @@ def check_table_exists(table_name: str) -> bool:
     return table_name in inspector.get_table_names()
 
 
-async def main():
+async def main() -> None:
     """Sync planets from FIO to database."""
     force = "--force" in sys.argv or "-f" in sys.argv
 

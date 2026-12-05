@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 from fastapi import Request
+from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from .csrf import get_csrf_token, set_csrf_cookie, CSRF_FORM_FIELD
@@ -131,7 +132,7 @@ templates.env.globals["abbreviate_location"] = abbreviate_location
 templates.env.globals["static_version"] = get_static_version
 
 
-def render_template(request: Request, template_name: str, context: dict, status_code: int = 200):
+def render_template(request: Request, template_name: str, context: dict, status_code: int = 200) -> HTMLResponse:
     """Render a template with CSRF token and display context automatically added."""
     csrf_token = get_csrf_token(request)
     context["csrf_token"] = csrf_token

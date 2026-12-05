@@ -74,14 +74,17 @@ FORM_VALUE_OVERRIDES = {
 }
 
 
-def send_from_embedded_page(browser: TestClient, call: RouteCall) -> httpx.Response:
+def send_from_embedded_page(
+    browser: TestClient, call: RouteCall, extra_headers: dict[str, str] | None = None
+) -> httpx.Response:
     """
     Make the request the way it would come from a page opened with ?embed=1:
     a GET carries the flag in its own URL, a POST in its Referer.
     """
     url = concrete_path(call.path)
+    headers = {"referer": EMBED_PAGE, **(extra_headers or {})}
     if call.method == "GET":
-        return browser.get(url, params={"embed": "1"}, headers={"referer": EMBED_PAGE})
+        return browser.get(url, params={"embed": "1"}, headers=headers)
 
     data: dict[str, str] = {"csrf_token": get_csrf_token(browser), "item_ticker_0": "RAT"}
     files: dict[str, tuple[str, bytes]] = {}
@@ -92,9 +95,7 @@ def send_from_embedded_page(browser: TestClient, call: RouteCall) -> httpx.Respo
             files[param.name] = ("upload.json", b"{}")
         else:
             data[param.name] = FORM_VALUE_OVERRIDES.get(param.name, "1")
-    return browser.request(
-        call.method, url, data=data, files=files or None, headers={"referer": EMBED_PAGE}
-    )
+    return browser.request(call.method, url, data=data, files=files or None, headers=headers)
 
 
 def location_flags(response: httpx.Response) -> dict[str, list[str]]:
@@ -113,7 +114,9 @@ def redirects_seen(browser: TestClient) -> dict[str, httpx.Response]:
 # --- Every redirect in the app keeps the flags -------------------------------
 
 
-def test_every_redirect_for_a_logged_out_visitor_keeps_embed(client: TestClient) -> None:
+def test_every_redirect_for_a_logged_out_visitor_keeps_embed(
+    client: TestClient, fake_fio: FakeFIOState
+) -> None:
     seen = redirects_seen(client)
 
     for route, response in seen.items():

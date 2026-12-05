@@ -17,7 +17,7 @@ from ..services.telemetry import increment_stat, Metrics
 from ..template_utils import templates, render_template
 from ..services.planet_sync import get_all_locations_from_db
 from ..services.fio_lookup import load_storage_locations
-from .auth import get_current_user, require_user
+from .auth import get_current_user, login_required, require_user
 from .listings import render_storages_select
 
 router = APIRouter()
@@ -268,7 +268,7 @@ async def create_bundle(
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
     if not user:
-        return redirect_to(request, "/auth/login")
+        raise login_required(request)
 
     record = validated_bundle_form(
         form_items=await submitted_items(request),
@@ -365,7 +365,7 @@ async def update_bundle(
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
     if not user:
-        return redirect_to(request, "/auth/login")
+        raise login_required(request)
 
     bundle = db.query(Bundle).filter(Bundle.id == bundle_id).first()
     if not bundle:

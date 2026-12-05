@@ -11,7 +11,7 @@ from ..models import User
 from ..fio_client import FIOClient, FIOAuthError, FIOError
 from ..audit import log_audit, AuditAction
 from ..csrf import verify_csrf, get_cookie_settings
-from ..display_flags import redirect_to, with_display_flags
+from ..display_flags import is_htmx_request, redirect_to, with_display_flags
 from ..template_utils import render_template
 from ..encryption import encrypt_api_key, decrypt_api_key, ApiKeyDecryptionError
 from ..rate_limit import limiter
@@ -248,7 +248,7 @@ async def account_page(
     """Show account settings and stored info."""
     user = get_current_user(request, db)
     if not user:
-        return redirect_to(request, "/auth/login")
+        raise login_required(request)
 
     # Mask the API key for display (show first 8 and last 4 chars)
     # Decrypt first since it's stored encrypted
@@ -289,7 +289,7 @@ async def refresh_api_key(
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
     if not user:
-        return redirect_to(request, "/auth/login")
+        raise login_required(request)
 
     # Verify the new key works
     client = FIOClient(api_key=fio_api_key)
@@ -354,7 +354,7 @@ async def update_contact_info(
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
     if not user:
-        return redirect_to(request, "/auth/login")
+        raise login_required(request)
 
     # Clean and validate managing_director
     if managing_director and managing_director.strip():
@@ -384,7 +384,7 @@ async def update_discord_template(
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
     if not user:
-        return redirect_to(request, "/auth/login")
+        raise login_required(request)
 
     # Validate template if provided
     if discord_template and discord_template.strip():
@@ -552,11 +552,25 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User | 
     return user
 
 
+def login_required(request: Request) -> HTTPException:
+    """
+    The answer to a request that needs a logged-in user and has none. Raise it.
+
+    A page load or form post gets a 303 to the login page. An HTMX request
+    gets an empty 204 with an HX-Redirect header instead: HTMX's XHR would
+    follow a 303 and swap the whole login page, navbar included, into a table
+    body or status span, whereas HX-Redirect makes HTMX navigate the page.
+    Both keep the page's display flags (embed mode).
+    """
+    login_url = with_display_flags(request, "/auth/login")
+    if is_htmx_request(request):
+        return HTTPException(status_code=204, headers={"HX-Redirect": login_url})
+    return HTTPException(status_code=303, headers={"Location": login_url})
+
+
 def require_user(request: Request, db: Session = Depends(get_db)) -> User:
-    """Require a logged-in user, redirect to login if not."""
+    """Require a logged-in user; send anyone else to the login page."""
     user = get_current_user(request, db)
     if not user:
-        raise HTTPException(
-            status_code=303, headers={"Location": with_display_flags(request, "/auth/login")}
-        )
+        raise login_required(request)
     return user

@@ -26,7 +26,7 @@ from ..csrf import verify_csrf
 from ..display_flags import redirect_to
 from ..services.telemetry import increment_stat, Metrics
 from ..template_utils import templates, render_template
-from .auth import get_current_user, require_user
+from .auth import get_current_user, login_required, require_user
 
 router = APIRouter()
 
@@ -382,7 +382,7 @@ async def create_listing(
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
     if not user:
-        return redirect_to(request, "/auth/login")
+        raise login_required(request)
 
     record = validated_listing_form(
         material_ticker=material_ticker,
@@ -475,7 +475,7 @@ async def update_listing(
 
     user = get_current_user(request, db)
     if not user:
-        return redirect_to(request, "/auth/login")
+        raise login_required(request)
     listing = db.query(Listing).filter(Listing.id == listing_id).first()
 
     if not listing:

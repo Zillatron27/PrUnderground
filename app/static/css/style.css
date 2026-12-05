@@ -3317,32 +3317,40 @@ html.force-desktop .nav-links {
     font-size: var(--text-lg);
 }
 
-/* Status dot - compact for medium view */
+/* Status dot - compact for medium view. Each status has its own shape as
+   well as its colour, so it can be told apart without colour (colour
+   blindness, greyscale): in stock a filled circle, low a triangle (the
+   usual warning shape), out of stock a cross, made to order a diamond and
+   unlimited a hollow square. All are drawn inside the same 10px box. */
 .status-dot {
     display: inline-block;
     width: 10px;
     height: 10px;
-    border-radius: 50%;
 }
 
 .status-dot.instock {
+    border-radius: 50%;
     background: var(--status-ok);
 }
 
 .status-dot.low {
     background: var(--status-low);
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
 .status-dot.out {
-    background: var(--status-out);
+    background:
+        linear-gradient(45deg, transparent 40%, var(--status-out) 40% 60%, transparent 60%),
+        linear-gradient(-45deg, transparent 40%, var(--status-out) 40% 60%, transparent 60%);
 }
 
 .status-dot.mto {
     background: var(--status-mto);
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 
 .status-dot.unlimited {
-    background: var(--status-unlimited);
+    box-shadow: inset 0 0 0 2px var(--status-unlimited);
 }
 
 /* Status column responsive visibility */

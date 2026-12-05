@@ -40,33 +40,6 @@ def condense_number(value: float | int | None) -> str:
 
     if value >= 1_000_000:
         condensed = value / 1_000_000
-        # Show 1 decimal if needed, otherwise whole number
-        if condensed == int(condensed):
-            return f"{int(condensed)}m"
-        return f"{condensed:.1f}m".rstrip('0').rstrip('.')  + "m" if condensed != int(condensed) else f"{int(condensed)}m"
-    elif value >= 1_000:
-        condensed = value / 1_000
-        if condensed == int(condensed):
-            return f"{int(condensed)}k"
-        return f"{condensed:.1f}k".rstrip('0').rstrip('.') + "k" if condensed != int(condensed) else f"{int(condensed)}k"
-    else:
-        if value == int(value):
-            return str(int(value))
-        return f"{value:.1f}"
-
-
-def _condense_number_clean(value: float | int | None) -> str:
-    """
-    Condense large numbers for narrow displays.
-    1500000 → 1.5m, 250000 → 250k, 1500 → 1.5k, 150 → 150
-    """
-    if value is None:
-        return "—"
-
-    value = float(value)
-
-    if value >= 1_000_000:
-        condensed = value / 1_000_000
         if condensed == int(condensed):
             return f"{int(condensed)}m"
         return f"{condensed:.1f}m"
@@ -79,10 +52,6 @@ def _condense_number_clean(value: float | int | None) -> str:
         if value == int(value):
             return str(int(value))
         return f"{value:.1f}"
-
-
-# Replace the buggy version with the clean one
-condense_number = _condense_number_clean
 
 
 # CX station abbreviations (only 5 CX stations exist)

@@ -233,6 +233,7 @@ async function copyDiscordFormat() {
     const originalText = btn.textContent;
     btn.textContent = 'Copied!';
     btn.classList.add('btn-success');
+    announce('Copied');
 
     setTimeout(() => {
         btn.textContent = originalText;

@@ -91,3 +91,20 @@ def test_bundle_detail_is_a_labelled_modal_dialog(client: TestClient, db: Sessio
     assert '<div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="bundle-modal-title">' in html
     assert '<h2 id="bundle-modal-title">Hull kit</h2>' in html
     assert '<button type="button" class="modal-close" aria-label="Close">' in html
+
+
+def test_copy_buttons_are_named_and_copies_are_announced(client: TestClient, db: Session) -> None:
+    user = make_user(db, "alice")
+    user.discord_username = "alice#1"
+    db.commit()
+    add_listing(db, user, quantity=5, location="Moria Station")
+
+    html = client.get("/u/alice").text
+
+    buttons = re.findall(r'<button type="button" class="copy-btn"[^>]*>', html)
+    assert buttons
+    for button in buttons:
+        title = re.search(r'title="([^"]+)"', button).group(1)
+        assert f'aria-label="{title}"' in button
+    assert html.count('aria-hidden="true" focusable="false"') == len(buttons)
+    assert '<div id="live-status" class="visually-hidden" role="status"></div>' in html

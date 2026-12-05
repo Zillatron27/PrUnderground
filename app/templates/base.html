@@ -77,6 +77,9 @@
     </footer>
     {% endif %}
 
+    {# Polite announcements for screen readers (announce() in app.js) #}
+    <div id="live-status" class="visually-hidden" role="status"></div>
+
     <script src="/static/js/app.js?v={{ static_version('js/app.js') }}"></script>
 </body>
 </html>

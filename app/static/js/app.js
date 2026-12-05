@@ -261,7 +261,22 @@ document.addEventListener('keydown', function(e) {
 // ========================================
 
 /**
- * Copy text to clipboard and show brief "copied" feedback on the button.
+ * Tell screen reader users about a change they cannot see, through the
+ * polite live region in base.html. The region is emptied first so the same
+ * message ("Copied") is announced again on the next copy.
+ */
+function announce(message) {
+    var region = document.getElementById('live-status');
+    if (!region) return;
+    region.textContent = '';
+    setTimeout(function() {
+        region.textContent = message;
+    }, 50);
+}
+
+/**
+ * Copy text to clipboard and show brief "copied" feedback on the button,
+ * announced to screen readers too.
  * Used by data-copy buttons on seller contact info.
  */
 document.addEventListener('click', function(e) {
@@ -273,6 +288,7 @@ document.addEventListener('click', function(e) {
 
     navigator.clipboard.writeText(text).then(function() {
         btn.classList.add('copied');
+        announce('Copied');
         setTimeout(function() {
             btn.classList.remove('copied');
         }, 1500);

@@ -19,10 +19,10 @@
         // Apply theme and tile style before page renders (prevents flash)
         // Prefer server-rendered values over localStorage
         (function() {
-            var theme = '{{ (current_user.color_palette if current_user and current_user.color_palette) or "" }}'
+            var theme = {{ ((current_user.color_palette if current_user and current_user.color_palette) or "")|tojson }}
                 || localStorage.getItem('pru-theme') || 'refined-prun';
             document.documentElement.setAttribute('data-theme', theme);
-            var tileStyle = '{{ (current_user.tile_style if current_user and current_user.tile_style) or "" }}'
+            var tileStyle = {{ ((current_user.tile_style if current_user and current_user.tile_style) or "")|tojson }}
                 || localStorage.getItem('pru-tile-style') || 'filled';
             document.documentElement.setAttribute('data-tile-style', tileStyle);
             // UI colour theme (app/themes.py). An unknown id matches no theme

@@ -1,5 +1,31 @@
 # PrUnderground Changelog
 
+## 1.1.3 — Security Updates (2026-12-05)
+
+### Security
+
+- Security updates.
+
+### Changes
+
+- Everyone needs to log in again after this update.
+- Logging out now signs you out on every device, including inside APEX.
+- Import now lists any records it could not read. A Replace import is cancelled, with nothing changed, if the file contains a record it cannot read.
+- Browse and About pages now respect embed mode (`?embed=1`).
+
+### Maintenance
+
+- Dependencies pinned to exact versions.
+- First automated test suite.
+
+### Migration
+
+```bash
+python scripts/add_session_version.py
+```
+
+---
+
 ## 1.1.2 — Seller Identity & Sort Improvements (2026-02-08)
 
 ### Features

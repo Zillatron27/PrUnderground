@@ -22,6 +22,11 @@
             var tileStyle = '{{ (current_user.tile_style if current_user and current_user.tile_style) or "" }}'
                 || localStorage.getItem('pru-tile-style') || 'filled';
             document.documentElement.setAttribute('data-tile-style', tileStyle);
+            // UI colour theme (app/themes.py). An unknown id matches no theme
+            // block, so the page falls back to the :root default.
+            var uiTheme = {{ ((current_user.ui_theme if current_user and current_user.ui_theme) or "")|tojson }}
+                || localStorage.getItem('pru-ui-theme') || {{ default_ui_theme|tojson }};
+            document.documentElement.setAttribute('data-ui-theme', uiTheme);
         })();
     </script>
 </head>

@@ -16,6 +16,7 @@ from ..encryption import encrypt_api_key, decrypt_api_key, ApiKeyDecryptionError
 from ..rate_limit import limiter
 from ..secret_config import require_secret
 from ..services.telemetry import increment_stat, Metrics
+from ..themes import THEME_IDS
 
 logger = logging.getLogger(__name__)
 
@@ -417,10 +418,11 @@ async def update_theme(
     request: Request,
     color_palette: Optional[str] = Form(None),
     tile_style: Optional[str] = Form(None),
+    ui_theme: Optional[str] = Form(None),
     csrf_token: str = Form(None),
     db: Session = Depends(get_db),
 ):
-    """Update the user's theme preferences (color palette and/or tile style)."""
+    """Update the user's appearance preferences (UI theme, color palette and/or tile style)."""
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
     if not user:
@@ -447,6 +449,15 @@ async def update_theme(
                 status_code=400
             )
         user.tile_style = tile_style
+
+    # Validate and update ui_theme if provided
+    if ui_theme is not None:
+        if ui_theme not in THEME_IDS:
+            return JSONResponse(
+                {"ok": False, "error": f"Invalid ui_theme: {ui_theme}"},
+                status_code=400
+            )
+        user.ui_theme = ui_theme
 
     db.commit()
 

@@ -1,0 +1,117 @@
+"""
+UI theme presets (app/themes.py): completeness, the rendered CSS, and the
+endpoint that stores a user's choice.
+"""
+
+import re
+from dataclasses import fields
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.models import User
+from app.themes import DEFAULT_THEME_ID, PRESETS, THEME_CSS, ThemeTokens
+
+from .conftest import log_in_as, make_user, post_form
+
+# The ids and names APXM uses (apxm/lib/theme/presets.ts), in its order.
+APXM_PRESETS = [
+    ("prun", "PrUn"),
+    ("drydock", "DryDock"),
+    ("crt", "CRT"),
+    ("vivid", "Vivid"),
+    ("colorblind", "Colorblind"),
+]
+
+HEX_COLOUR = re.compile(r"^#[0-9a-f]{6}$")
+
+
+def test_preset_ids_and_names_match_apxm() -> None:
+    assert [(preset.id, preset.name) for preset in PRESETS] == APXM_PRESETS
+
+
+def test_preset_ids_are_unique() -> None:
+    ids = [preset.id for preset in PRESETS]
+    assert len(ids) == len(set(ids))
+
+
+def test_default_is_prun() -> None:
+    assert DEFAULT_THEME_ID == "prun"
+
+
+@pytest.mark.parametrize("preset", PRESETS, ids=lambda preset: preset.id)
+def test_every_preset_defines_every_token_as_a_hex_colour(preset) -> None:
+    for field in fields(ThemeTokens):
+        value = getattr(preset.tokens, field.name)
+        assert HEX_COLOUR.match(value), f"{preset.id}.{field.name} = {value!r}"
+
+
+def test_rendered_css_has_one_block_per_preset_with_prun_as_root_default() -> None:
+    assert THEME_CSS.startswith(':root,\n[data-ui-theme="prun"] {')
+    for preset in PRESETS:
+        assert THEME_CSS.count(f'[data-ui-theme="{preset.id}"]') == 1
+    assert THEME_CSS.count(":root") == 1
+
+
+def test_rendered_css_declares_every_token_in_every_block() -> None:
+    blocks = re.findall(r"\{([^}]*)\}", THEME_CSS)
+    assert len(blocks) == len(PRESETS)
+    for block in blocks:
+        declared = re.findall(r"(--[a-z0-9-]+):", block)
+        assert declared == ["--" + field.name.replace("_", "-") for field in fields(ThemeTokens)]
+
+
+def test_pages_embed_the_theme_css_before_the_stylesheet(client: TestClient) -> None:
+    html = client.get("/auth/login").text
+    assert THEME_CSS in html
+    assert html.index(THEME_CSS) < html.index("/static/css/style.css")
+
+
+def test_logged_in_users_theme_is_applied_before_first_paint(
+    client: TestClient, db: Session
+) -> None:
+    user = make_user(db, "alice")
+    user.ui_theme = "crt"
+    db.commit()
+    log_in_as(client, user)
+
+    html = client.get("/auth/account").text
+
+    assert 'var uiTheme = "crt"' in html
+
+
+@pytest.mark.parametrize("theme_id", [preset.id for preset in PRESETS])
+def test_update_theme_accepts_and_stores_each_preset(
+    client: TestClient, db: Session, theme_id: str
+) -> None:
+    user = make_user(db, "alice")
+    log_in_as(client, user)
+
+    response = post_form(client, "/auth/update-theme", {"ui_theme": theme_id})
+
+    assert response.status_code == 200
+    assert response.json() == {"ok": True}
+    db.expire_all()
+    assert db.get(User, user.id).ui_theme == theme_id
+
+
+def test_update_theme_rejects_an_unknown_theme_and_keeps_the_stored_one(
+    client: TestClient, db: Session
+) -> None:
+    user = make_user(db, "alice")
+    user.ui_theme = "vivid"
+    db.commit()
+    log_in_as(client, user)
+
+    response = post_form(client, "/auth/update-theme", {"ui_theme": "neon"})
+
+    assert response.status_code == 400
+    db.expire_all()
+    assert db.get(User, user.id).ui_theme == "vivid"
+
+
+def test_update_theme_requires_login(client: TestClient) -> None:
+    response = post_form(client, "/auth/update-theme", {"ui_theme": "crt"})
+
+    assert response.status_code == 401

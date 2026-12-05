@@ -53,6 +53,7 @@ class User(Base):
     discord_template = Column(Text, nullable=True)  # Custom Discord copy format template
     color_palette = Column(String(20), nullable=True)  # Theme color palette preference
     tile_style = Column(String(20), nullable=True)  # Tile style preference (filled/lite)
+    ui_theme = Column(String(20), nullable=True)  # UI colour theme: a preset id from app/themes.py
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

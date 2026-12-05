@@ -11,7 +11,7 @@ from .utils import format_price, get_stock_status, get_bundle_stock_status, is_s
 from .services.fio_sync import get_sync_staleness
 from .services.cx_sync import get_sync_age_string as get_cx_sync_age
 from .admin import is_admin
-from .themes import THEME_CSS
+from .themes import DEFAULT_THEME_ID, THEME_CSS
 
 
 # Cache-busting: get static file modification times at startup
@@ -157,6 +157,7 @@ templates.env.globals["condense_number"] = condense_number
 templates.env.globals["abbreviate_location"] = abbreviate_location
 templates.env.globals["static_version"] = get_static_version
 templates.env.globals["ui_theme_css"] = THEME_CSS
+templates.env.globals["default_ui_theme"] = DEFAULT_THEME_ID
 
 
 def render_template(request: Request, template_name: str, context: dict, status_code: int = 200):

@@ -341,6 +341,13 @@ function initStyleSelector() {
     updateStyleSelector(currentStyle);
 }
 
+// localStorage key for each appearance preference, used while logged out
+var THEME_STORAGE_KEYS = {
+    color_palette: 'pru-theme',
+    tile_style: 'pru-tile-style',
+    ui_theme: 'pru-ui-theme'
+};
+
 /**
  * Save a theme preference to the server via AJAX POST
  * Falls back to localStorage on 401 (unauthenticated) or network error
@@ -360,15 +367,13 @@ function saveThemePreference(field, value) {
     }).then(function(response) {
         if (response.status === 401) {
             // Not authenticated - save to localStorage as fallback
-            var storageKey = field === 'color_palette' ? 'pru-theme' : 'pru-tile-style';
-            localStorage.setItem(storageKey, value);
+            localStorage.setItem(THEME_STORAGE_KEYS[field], value);
         } else if (!response.ok) {
             console.warn('Failed to save theme preference:', response.statusText);
         }
     }).catch(function(err) {
         // Network error - save to localStorage as fallback
-        var storageKey = field === 'color_palette' ? 'pru-theme' : 'pru-tile-style';
-        localStorage.setItem(storageKey, value);
+        localStorage.setItem(THEME_STORAGE_KEYS[field], value);
         console.warn('Network error saving theme, using localStorage fallback:', err);
     });
 }
@@ -380,9 +385,10 @@ function saveThemePreference(field, value) {
 function migrateLocalStorageTheme() {
     var localTheme = localStorage.getItem('pru-theme');
     var localStyle = localStorage.getItem('pru-tile-style');
+    var localUiTheme = localStorage.getItem('pru-ui-theme');
 
     // Only migrate if we have localStorage values
-    if (!localTheme && !localStyle) {
+    if (!localTheme && !localStyle && !localUiTheme) {
         return;
     }
 
@@ -396,6 +402,9 @@ function migrateLocalStorageTheme() {
     if (localStyle) {
         formData.append('tile_style', localStyle);
     }
+    if (localUiTheme) {
+        formData.append('ui_theme', localUiTheme);
+    }
     formData.append('csrf_token', token);
 
     fetch('/auth/update-theme', {
@@ -407,6 +416,7 @@ function migrateLocalStorageTheme() {
             // Successfully migrated - clear localStorage
             localStorage.removeItem('pru-theme');
             localStorage.removeItem('pru-tile-style');
+            localStorage.removeItem('pru-ui-theme');
         }
         // 401 = not authenticated, silent no-op (correct behavior)
         // Other errors = retry next page load

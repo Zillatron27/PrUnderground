@@ -54,5 +54,7 @@ htmlcov/
 
 # Claude Code config (stored in private repo)
 CLAUDE.md
-.claude/settings.json
-.claude/commands/
+.claude/
+
+# OpenWolf runtime state (syncable files live in project-context)
+.wolf/

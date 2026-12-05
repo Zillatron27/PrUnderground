@@ -108,3 +108,19 @@ def test_copy_buttons_are_named_and_copies_are_announced(client: TestClient, db:
         assert f'aria-label="{title}"' in button
     assert html.count('aria-hidden="true" focusable="false"') == len(buttons)
     assert '<div id="live-status" class="visually-hidden" role="status"></div>' in html
+
+
+def test_status_dots_have_their_status_in_words(client: TestClient, db: Session) -> None:
+    user = make_user(db, "alice")
+    add_listing(db, user, material_ticker="FE", quantity=0)
+    add_listing(db, user, material_ticker="AL", quantity=5)
+    add_listing(db, user, material_ticker="SI", quantity=500)
+
+    html = client.get("/u/alice").text
+
+    dots = re.findall(r'<span class="status-dot [^"]+"[^>]*>', html)
+    assert sorted(dots) == sorted([
+        '<span class="status-dot out" role="img" aria-label="Out of stock" title="Out of stock">',
+        '<span class="status-dot low" role="img" aria-label="Low stock" title="Low stock">',
+        '<span class="status-dot instock" role="img" aria-label="In stock" title="In stock">',
+    ])

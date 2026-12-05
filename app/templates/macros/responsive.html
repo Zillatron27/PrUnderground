@@ -136,16 +136,17 @@
 
 {#
     Status dot for medium view (450-720px)
-    Shows colored dot indicator only; none when the listing has no status
+    Shows colored dot indicator only; none when the listing has no status.
+    role="img" with a label gives screen readers the status in words.
 #}
 {% macro status_dot(listing) -%}
 {%- set status = get_stock_status(listing) -%}
 {%- if status == 'out' -%}
-    <span class="status-dot out" title="Out of stock"></span>
+    <span class="status-dot out" role="img" aria-label="Out of stock" title="Out of stock"></span>
 {%- elif status == 'low' -%}
-    <span class="status-dot low" title="Low stock"></span>
+    <span class="status-dot low" role="img" aria-label="Low stock" title="Low stock"></span>
 {%- elif status == 'in_stock' -%}
-    <span class="status-dot instock" title="In stock"></span>
+    <span class="status-dot instock" role="img" aria-label="In stock" title="In stock"></span>
 {%- endif -%}
 {%- endmacro %}
 
@@ -209,7 +210,7 @@
 {% macro bundle_status_badge(bundle) -%}
 {%- set status = get_bundle_stock_status(bundle) -%}
 {%- if bundle.stock_mode.value == 'unlimited' -%}
-    <span class="status-badge unlimited" title="Unlimited availability">∞</span>
+    <span class="status-badge unlimited" role="img" aria-label="Unlimited availability" title="Unlimited availability">∞</span>
 {%- elif bundle.stock_mode.value == 'made_to_order' -%}
     <span class="status-badge mto" title="Made to Order">MTO</span>
 {%- elif status == 'out' -%}
@@ -228,15 +229,15 @@
 {% macro bundle_status_dot(bundle) -%}
 {%- set status = get_bundle_stock_status(bundle) -%}
 {%- if bundle.stock_mode.value == 'unlimited' -%}
-    <span class="status-dot unlimited" title="Unlimited availability"></span>
+    <span class="status-dot unlimited" role="img" aria-label="Unlimited availability" title="Unlimited availability"></span>
 {%- elif bundle.stock_mode.value == 'made_to_order' -%}
-    <span class="status-dot mto" title="Made to Order"></span>
+    <span class="status-dot mto" role="img" aria-label="Made to Order" title="Made to Order"></span>
 {%- elif status == 'out' -%}
-    <span class="status-dot out" title="Out of stock"></span>
+    <span class="status-dot out" role="img" aria-label="Out of stock" title="Out of stock"></span>
 {%- elif status == 'low' -%}
-    <span class="status-dot low" title="Low stock"></span>
+    <span class="status-dot low" role="img" aria-label="Low stock" title="Low stock"></span>
 {%- elif status == 'in_stock' -%}
-    <span class="status-dot instock" title="In stock"></span>
+    <span class="status-dot instock" role="img" aria-label="In stock" title="In stock"></span>
 {%- endif -%}
 {%- endmacro %}
 

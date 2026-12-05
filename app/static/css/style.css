@@ -3624,8 +3624,10 @@ html.force-desktop .nav-links {
     inset: -5px -3px;
 }
 
-/* Edit, Delete and View in table rows. Edit and Delete are 4px apart, so
-   each takes half of it. ::after is the loading spinner. */
+/* Edit, Delete and View in table rows grow up and down. Sideways only
+   Edit and Delete grow, each into half of the 4px between them: a button's
+   outer side is the cell's edge, past which an area would overflow the
+   cell. ::after is the loading spinner. */
 .listings-table .btn-sm {
     position: relative;
 }
@@ -3633,7 +3635,15 @@ html.force-desktop .nav-links {
 .listings-table .btn-sm::before {
     content: "";
     position: absolute;
-    inset: calc(-1 * var(--space-sm)) -2px;
+    inset: calc(-1 * var(--space-sm)) 0;
+}
+
+.listings-table .btn-edit::before {
+    right: -2px;
+}
+
+.listings-table .btn-danger::before {
+    left: -2px;
 }
 
 /* Sort chip and filter pill remove buttons (16px, 14px): 24x24 */
@@ -3708,7 +3718,8 @@ html.force-desktop .nav-links {
    2px up and down. */
 @media (max-width: 540px) {
     .listings-table .btn-sm::before {
-        inset: -2px;
+        top: -2px;
+        bottom: -2px;
     }
 
     .listings-table .copy-btn::after {

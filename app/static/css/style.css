@@ -1920,7 +1920,10 @@ html.force-desktop .nav-links {
     #listings-table th,
     #bundles-table,
     #bundles-table th,
-    #bundles-table .btn-sm {
+    #bundles-table .btn-sm,
+    .profile-listings .listings-table,
+    .profile-listings .listings-table th,
+    .profile-listings .badge {
         font-size: 11px;
     }
 

@@ -254,3 +254,13 @@ def test_form_field_border_is_visible_against_its_fill_and_surfaces(preset) -> N
     for surface in ("bg_primary", "bg_secondary", "bg_tertiary"):
         ratio = _contrast(tokens.border_input, getattr(tokens, surface))
         assert ratio >= 3.0, f"{preset.id}: border_input on {surface} is {ratio:.2f}:1"
+
+
+@pytest.mark.parametrize("preset", PRESETS, ids=lambda preset: preset.id)
+def test_focus_ring_is_visible_on_every_surface(preset) -> None:
+    # The :focus-visible outline is --accent-primary (style.css); 3:1 is the
+    # non-text contrast a focus indicator needs.
+    tokens = preset.tokens
+    for surface in ("bg_primary", "bg_secondary", "bg_tertiary", "bg_highlight"):
+        ratio = _contrast(tokens.accent_primary, getattr(tokens, surface))
+        assert ratio >= 3.0, f"{preset.id}: accent_primary on {surface} is {ratio:.2f}:1"

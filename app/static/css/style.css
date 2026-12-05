@@ -56,6 +56,15 @@ a:hover {
     text-decoration: underline;
 }
 
+/* Keyboard focus: every focusable element gets a ring in the interactive
+   accent, which has at least 3:1 against every surface in every preset
+   (tests/test_themes.py). :focus-visible leaves mouse clicks on buttons and
+   links without a ring. Outlines take no layout space. */
+:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
 /* ========================================
    Navbar
    ======================================== */
@@ -327,7 +336,6 @@ body.loading #global-spinner::after {
 .form-group input:focus,
 .form-group select:focus,
 .form-group textarea:focus {
-    outline: none;
     border-color: var(--accent-primary);
 }
 
@@ -858,7 +866,6 @@ table tbody tr:hover {
 }
 
 .discord-preview:focus {
-    outline: none;
     border-color: var(--accent-primary);
 }
 
@@ -1209,7 +1216,6 @@ textarea.discord-preview {
 
 .filter-group select:focus,
 .filter-group input:focus {
-    outline: none;
     border-color: var(--accent-primary);
 }
 
@@ -3383,7 +3389,10 @@ html.force-desktop .nav-links {
     transition: opacity 0.15s, color 0.15s;
 }
 
-.copy-btn:hover {
+/* Full opacity on keyboard focus too, or the focus ring would be drawn at
+   half strength. */
+.copy-btn:hover,
+.copy-btn:focus-visible {
     opacity: 1;
     color: var(--accent-primary);
 }

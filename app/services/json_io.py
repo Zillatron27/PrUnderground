@@ -10,14 +10,22 @@ Future types can be added (e.g., rprun-action-package for RPrUn integration).
 
 from datetime import datetime
 from enum import Enum
-from typing import Optional
+from typing import Optional, TypeVar
+
+from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
-from ..models import User, Listing, Bundle, BundleItem, PriceType, ListingType, BundleStockMode
+from ..models import User, Listing, Bundle, BundleItem
+from ..schemas import BundleImport, ListingImport
 
 
 # Current schema version - increment when making breaking changes
 SCHEMA_VERSION = "1.0"
+
+# Longest ticker/name echoed back in an import error report.
+MAX_LABEL_LENGTH = 100
+
+RecordT = TypeVar("RecordT", bound=BaseModel)
 
 
 class ImportMode(Enum):
@@ -27,15 +35,33 @@ class ImportMode(Enum):
 
 
 class ImportResult:
-    """Result of an import operation."""
+    """Result of an import operation.
 
-    def __init__(self):
+    skipped counts every record that was not written, including invalid ones,
+    so added + updated + skipped always accounts for the whole file. invalid
+    is the subset of skipped that failed validation, and errors says which
+    record each one was and why.
+    """
+
+    def __init__(self) -> None:
         self.success = True
         self.error: Optional[str] = None
         self.added = 0
         self.updated = 0
         self.skipped = 0
         self.deleted = 0
+        self.invalid = 0
+        self.errors: list[dict] = []
+
+    def fail(self, error: str) -> "ImportResult":
+        self.success = False
+        self.error = error
+        return self
+
+    def reject(self, section: str, index: int, label: Optional[str], message: str) -> None:
+        self.skipped += 1
+        self.invalid += 1
+        self.errors.append({"section": section, "index": index, "label": label, "message": message})
 
     def to_dict(self) -> dict:
         return {
@@ -45,6 +71,8 @@ class ImportResult:
             "updated": self.updated,
             "skipped": self.skipped,
             "deleted": self.deleted,
+            "invalid": self.invalid,
+            "errors": self.errors,
         }
 
 
@@ -125,6 +153,7 @@ def _listing_to_dict(listing: Listing) -> dict:
         "storage_id": listing.storage_id,
         "storage_name": listing.storage_name,
         "reserve_quantity": listing.reserve_quantity,
+        "low_stock_threshold": listing.low_stock_threshold,
         "listing_type": listing.listing_type.value,
         "notes": listing.notes,
         "expires_at": listing.expires_at.isoformat() + "Z" if listing.expires_at else None,
@@ -155,429 +184,219 @@ def _bundle_to_dict(bundle: Bundle) -> dict:
         "storage_id": bundle.storage_id,
         "storage_name": bundle.storage_name,
         "ready_quantity": bundle.ready_quantity,
+        "low_stock_threshold": bundle.low_stock_threshold,
     }
 
 
 # --- Import Functions ---
 
 
+# A section of the file that has been checked: the records that passed
+# validation, keyed by their position in the file's array.
+ValidListings = list[tuple[int, ListingImport]]
+ValidBundles = list[tuple[int, BundleImport]]
+
+
 def import_json(data: dict, user: User, db: Session, mode: ImportMode) -> ImportResult:
     """
-    Import JSON data for a user.
+    Import JSON data for the given user.
 
-    Routes to the appropriate handler based on the 'type' field.
+    Works in two phases: every record in the file is validated first, and only
+    then is the database touched. Invalid records are skipped and reported in
+    the result; they never abort the valid ones.
     """
     result = ImportResult()
 
     if not isinstance(data, dict):
-        result.success = False
-        result.error = "Invalid JSON: expected an object"
-        return result
+        return result.fail("Invalid JSON: expected an object")
 
     data_type = data.get("type")
     if not data_type:
-        result.success = False
-        result.error = "Missing 'type' field in JSON"
-        return result
+        return result.fail("Missing 'type' field in JSON")
 
-    # Route to appropriate handler
+    version = data.get("version", "1.0")
+    if not _is_version_compatible(version):
+        return result.fail(f"Incompatible schema version: {version}")
+
+    # A section left as None is absent from the file and is not touched.
+    # The single-type files must carry their section; a backup may omit one,
+    # and an omitted section is left alone rather than wiped by REPLACE.
     match data_type:
         case "prunderground-listings":
-            return _import_listings(data, user, db, mode)
+            raw_listings, raw_bundles = data.get("listings"), None
+            if raw_listings is None:
+                return result.fail("Missing or invalid 'listings' array")
         case "prunderground-bundles":
-            return _import_bundles(data, user, db, mode)
+            raw_listings, raw_bundles = None, data.get("bundles")
+            if raw_bundles is None:
+                return result.fail("Missing or invalid 'bundles' array")
         case "prunderground-backup":
-            return _import_backup(data, user, db, mode)
+            # The backup's "user" block (company_name, discord_id) is
+            # deliberately not imported: company_name only ever comes from
+            # FIO, and discord_id is a unique column another account may hold.
+            raw_listings, raw_bundles = data.get("listings"), data.get("bundles")
         case _:
-            result.success = False
-            result.error = f"Unknown import type: {data_type}"
-            return result
+            return result.fail(f"Unknown import type: {data_type}")
+
+    if raw_listings is not None and not isinstance(raw_listings, list):
+        return result.fail("Missing or invalid 'listings' array")
+    if raw_bundles is not None and not isinstance(raw_bundles, list):
+        return result.fail("Missing or invalid 'bundles' array")
+
+    # Phase 1: validate everything. Nothing below this block may run until
+    # the whole file has been checked, because REPLACE deletes existing rows
+    # and must know whether there is anything valid to replace them with.
+    listings = _validate_section(raw_listings or [], ListingImport, "listings", "material_ticker", result)
+    bundles = _validate_section(raw_bundles or [], BundleImport, "bundles", "name", result)
+
+    record_count = len(raw_listings or []) + len(raw_bundles or [])
+    if record_count > 0 and not listings and not bundles:
+        return result.fail(
+            f"No valid records in file ({result.invalid} invalid); nothing was changed. "
+            f"First problem: {_describe_error(result.errors[0])}"
+        )
+
+    # REPLACE is all-or-nothing. It deletes the user's existing rows, so a file
+    # with any invalid record is refused outright: replacing a full set of
+    # listings with the valid part of a damaged file would silently lose the rest.
+    if mode == ImportMode.REPLACE and result.invalid:
+        return result.fail(
+            f"{result.invalid} invalid record(s) in file; Replace was not applied and nothing was changed. "
+            f"First problem: {_describe_error(result.errors[0])}"
+        )
+
+    # Phase 2: apply.
+    if raw_listings is not None:
+        _apply_listings(listings, user, db, mode, result)
+    if raw_bundles is not None:
+        _apply_bundles(bundles, user, db, mode, result)
+
+    db.commit()
+    return result
 
 
-def _import_listings(data: dict, user: User, db: Session, mode: ImportMode) -> ImportResult:
-    """Import listings from prunderground-listings format."""
-    result = ImportResult()
+def _validate_section(
+    raw_records: list,
+    schema: type[RecordT],
+    section: str,
+    label_field: str,
+    result: ImportResult,
+) -> list[tuple[int, RecordT]]:
+    """Validate each record of one array; invalid ones are recorded on the result and dropped."""
+    valid: list[tuple[int, RecordT]] = []
+    for index, raw in enumerate(raw_records):
+        label = _record_label(raw, label_field)
+        if not isinstance(raw, dict):
+            result.reject(section, index, label, "record is not a JSON object")
+            continue
+        try:
+            valid.append((index, schema.model_validate(raw)))
+        except ValidationError as exc:
+            result.reject(section, index, label, _format_validation_error(exc))
+    return valid
 
-    # Validate structure
-    listings_data = data.get("listings")
-    if not isinstance(listings_data, list):
-        result.success = False
-        result.error = "Missing or invalid 'listings' array"
-        return result
 
-    # Validate version compatibility
-    version = data.get("version", "1.0")
-    if not _is_version_compatible(version):
-        result.success = False
-        result.error = f"Incompatible schema version: {version}"
-        return result
-
-    # Process based on mode
+def _apply_listings(
+    records: ValidListings,
+    user: User,
+    db: Session,
+    mode: ImportMode,
+    result: ImportResult,
+) -> None:
+    """Write validated listings for the user according to the import mode."""
+    existing_by_ticker: dict[str, Listing] = {}
     if mode == ImportMode.REPLACE:
-        # Delete all existing listings
-        result.deleted = len(user.listings)
-        for listing in user.listings[:]:  # Copy list to avoid modification during iteration
+        result.deleted += len(user.listings)
+        for listing in list(user.listings):
             db.delete(listing)
         db.flush()
+    else:
+        existing_by_ticker = {l.material_ticker: l for l in user.listings}
 
-    # Get existing listings by material ticker for merge modes
-    existing_by_ticker = {l.material_ticker: l for l in user.listings}
-
-    for item in listings_data:
-        ticker = item.get("material_ticker")
-        if not ticker:
+    for _, record in records:
+        existing = existing_by_ticker.get(record.material_ticker)
+        if existing is not None and mode == ImportMode.MERGE_ADD:
             result.skipped += 1
-            continue
-
-        if mode == ImportMode.MERGE_ADD and ticker in existing_by_ticker:
-            # Skip if already exists
-            result.skipped += 1
-            continue
-
-        if mode == ImportMode.MERGE_UPDATE and ticker in existing_by_ticker:
-            # Update existing
-            _update_listing_from_dict(existing_by_ticker[ticker], item)
+        elif existing is not None and mode == ImportMode.MERGE_UPDATE:
+            # Only fields present in the file are changed, so a partial
+            # record does not reset the listing's other settings to defaults.
+            updates = record.model_dump(include=record.model_fields_set, exclude={"material_ticker"})
+            for field, value in updates.items():
+                setattr(existing, field, value)
+            existing.updated_at = datetime.utcnow()
             result.updated += 1
         else:
-            # Create new listing
-            listing = _dict_to_listing(item, user.id)
-            if listing:
-                db.add(listing)
-                result.added += 1
-            else:
-                result.skipped += 1
-
-    db.commit()
-    return result
+            db.add(Listing(user_id=user.id, **record.model_dump()))
+            result.added += 1
 
 
-def _import_bundles(data: dict, user: User, db: Session, mode: ImportMode) -> ImportResult:
-    """Import bundles from prunderground-bundles format."""
-    result = ImportResult()
-
-    # Validate structure
-    bundles_data = data.get("bundles")
-    if not isinstance(bundles_data, list):
-        result.success = False
-        result.error = "Missing or invalid 'bundles' array"
-        return result
-
-    # Validate version compatibility
-    version = data.get("version", "1.0")
-    if not _is_version_compatible(version):
-        result.success = False
-        result.error = f"Incompatible schema version: {version}"
-        return result
-
-    # Process based on mode
+def _apply_bundles(
+    records: ValidBundles,
+    user: User,
+    db: Session,
+    mode: ImportMode,
+    result: ImportResult,
+) -> None:
+    """Write validated bundles for the user according to the import mode."""
+    existing_by_name: dict[str, Bundle] = {}
     if mode == ImportMode.REPLACE:
-        # Delete all existing bundles
-        result.deleted = len(user.bundles)
-        for bundle in user.bundles[:]:
+        result.deleted += len(user.bundles)
+        for bundle in list(user.bundles):
             db.delete(bundle)
         db.flush()
+    else:
+        existing_by_name = {b.name: b for b in user.bundles}
 
-    # Get existing bundles by name for merge modes
-    existing_by_name = {b.name: b for b in user.bundles}
-
-    for item in bundles_data:
-        name = item.get("name")
-        if not name:
+    for _, record in records:
+        existing = existing_by_name.get(record.name)
+        items = [BundleItem(**item.model_dump()) for item in record.items]
+        if existing is not None and mode == ImportMode.MERGE_ADD:
             result.skipped += 1
-            continue
-
-        if mode == ImportMode.MERGE_ADD and name in existing_by_name:
-            result.skipped += 1
-            continue
-
-        if mode == ImportMode.MERGE_UPDATE and name in existing_by_name:
-            _update_bundle_from_dict(existing_by_name[name], item, db)
+        elif existing is not None and mode == ImportMode.MERGE_UPDATE:
+            updates = record.model_dump(include=record.model_fields_set, exclude={"name", "items"})
+            for field, value in updates.items():
+                setattr(existing, field, value)
+            # Assigning the collection lets delete-orphan remove the old items.
+            existing.items = items
+            existing.updated_at = datetime.utcnow()
             result.updated += 1
         else:
-            bundle = _dict_to_bundle(item, user.id, db)
-            if bundle:
-                db.add(bundle)
-                result.added += 1
-            else:
-                result.skipped += 1
-
-    db.commit()
-    return result
+            bundle = Bundle(user_id=user.id, **record.model_dump(exclude={"items"}))
+            bundle.items = items
+            db.add(bundle)
+            result.added += 1
 
 
-def _import_backup(data: dict, user: User, db: Session, mode: ImportMode) -> ImportResult:
-    """Import full backup from prunderground-backup format."""
-    result = ImportResult()
-
-    # Validate version compatibility
-    version = data.get("version", "1.0")
-    if not _is_version_compatible(version):
-        result.success = False
-        result.error = f"Incompatible schema version: {version}"
-        return result
-
-    # Update user profile data (non-credential fields only)
-    user_data = data.get("user", {})
-    if user_data.get("company_name"):
-        user.company_name = user_data["company_name"]
-    if user_data.get("discord_id"):
-        user.discord_id = user_data["discord_id"]
-    # Note: company_code comes from FIO, so we don't overwrite it
-
-    # Import listings using the same logic
-    listings_data = data.get("listings", [])
-    data_with_listings = {"listings": listings_data, "version": version}
-    listings_result = _import_listings(data_with_listings, user, db, mode)
-
-    # Import bundles using the same logic
-    bundles_data = data.get("bundles", [])
-    data_with_bundles = {"bundles": bundles_data, "version": version}
-    bundles_result = _import_bundles(data_with_bundles, user, db, mode)
-
-    # Combine results
-    result.added = listings_result.added + bundles_result.added
-    result.updated = listings_result.updated + bundles_result.updated
-    result.skipped = listings_result.skipped + bundles_result.skipped
-    result.deleted = listings_result.deleted + bundles_result.deleted
-    result.success = listings_result.success and bundles_result.success
-    if listings_result.error:
-        result.error = listings_result.error
-    elif bundles_result.error:
-        result.error = bundles_result.error
-
-    return result
+def _record_label(raw: object, label_field: str) -> Optional[str]:
+    """The record's ticker or name for error messages, if it is a readable string."""
+    if isinstance(raw, dict):
+        value = raw.get(label_field)
+        if isinstance(value, str):
+            # Bounded so a hostile file cannot echo a huge string back.
+            return value[:MAX_LABEL_LENGTH]
+    return None
 
 
-def _dict_to_listing(data: dict, user_id: int) -> Optional[Listing]:
-    """Convert a dict to a Listing model. Returns None if invalid."""
-    ticker = data.get("material_ticker")
-    if not ticker:
-        return None
-
-    # Parse price_type
-    try:
-        price_type = PriceType(data.get("price_type", "contact_me"))
-    except ValueError:
-        price_type = PriceType.CONTACT_ME
-
-    # Parse listing_type
-    try:
-        listing_type = ListingType(data.get("listing_type", "standing"))
-    except ValueError:
-        listing_type = ListingType.STANDING
-
-    # Parse expires_at
-    expires_at = None
-    if data.get("expires_at"):
-        try:
-            expires_str = data["expires_at"].replace("Z", "+00:00")
-            expires_at = datetime.fromisoformat(expires_str).replace(tzinfo=None)
-        except (ValueError, AttributeError):
-            pass
-
-    return Listing(
-        user_id=user_id,
-        material_ticker=ticker.upper(),
-        quantity=data.get("quantity"),
-        price_type=price_type,
-        price_value=data.get("price_value"),
-        price_exchange=data.get("price_exchange"),
-        price_cx_is_absolute=data.get("price_cx_is_absolute", False),
-        location=data.get("location"),
-        storage_id=data.get("storage_id"),
-        storage_name=data.get("storage_name"),
-        reserve_quantity=data.get("reserve_quantity", 0),
-        listing_type=listing_type,
-        notes=data.get("notes"),
-        expires_at=expires_at,
-    )
+def _format_validation_error(exc: ValidationError) -> str:
+    """Summarise a pydantic error as 'field: reason; field: reason' without echoing input values."""
+    parts = []
+    for error in exc.errors(include_input=False, include_url=False):
+        location = ".".join(str(part) for part in error["loc"])
+        message = error["msg"].removeprefix("Value error, ")
+        parts.append(f"{location}: {message}" if location else message)
+    return "; ".join(parts)
 
 
-def _dict_to_bundle(data: dict, user_id: int, db: Session) -> Optional[Bundle]:
-    """Convert a dict to a Bundle model. Returns None if invalid."""
-    name = data.get("name")
-    if not name:
-        return None
-
-    # Parse listing_type
-    try:
-        listing_type = ListingType(data.get("listing_type", "standing"))
-    except ValueError:
-        listing_type = ListingType.STANDING
-
-    # Parse stock_mode
-    try:
-        stock_mode = BundleStockMode(data.get("stock_mode", "manual"))
-    except ValueError:
-        stock_mode = BundleStockMode.MANUAL
-
-    # Parse expires_at
-    expires_at = None
-    if data.get("expires_at"):
-        try:
-            expires_str = data["expires_at"].replace("Z", "+00:00")
-            expires_at = datetime.fromisoformat(expires_str).replace(tzinfo=None)
-        except (ValueError, AttributeError):
-            pass
-
-    bundle = Bundle(
-        user_id=user_id,
-        name=name,
-        description=data.get("description"),
-        quantity=data.get("quantity"),
-        price=data.get("price"),
-        currency=data.get("currency"),
-        location=data.get("location"),
-        listing_type=listing_type,
-        notes=data.get("notes"),
-        expires_at=expires_at,
-        stock_mode=stock_mode,
-        storage_id=data.get("storage_id"),
-        storage_name=data.get("storage_name"),
-        ready_quantity=data.get("ready_quantity"),
-    )
-
-    # Add bundle items
-    items_data = data.get("items", [])
-    for item_data in items_data:
-        ticker = item_data.get("material_ticker")
-        if ticker:
-            item = BundleItem(
-                material_ticker=ticker.upper(),
-                quantity=item_data.get("quantity", 1),
-            )
-            bundle.items.append(item)
-
-    return bundle
+def _describe_error(error: dict) -> str:
+    label = f" ({error['label']})" if error["label"] else ""
+    return f"{error['section']}[{error['index']}]{label}: {error['message']}"
 
 
-def _update_bundle_from_dict(bundle: Bundle, data: dict, db: Session) -> None:
-    """Update an existing bundle from dict data."""
-    if "description" in data:
-        bundle.description = data["description"]
-
-    if "quantity" in data:
-        bundle.quantity = data["quantity"]
-
-    if "price" in data:
-        bundle.price = data["price"]
-
-    if "currency" in data:
-        bundle.currency = data["currency"]
-
-    if "location" in data:
-        bundle.location = data["location"]
-
-    if "listing_type" in data:
-        try:
-            bundle.listing_type = ListingType(data["listing_type"])
-        except ValueError:
-            pass
-
-    if "notes" in data:
-        bundle.notes = data["notes"]
-
-    if "expires_at" in data:
-        if data["expires_at"]:
-            try:
-                expires_str = data["expires_at"].replace("Z", "+00:00")
-                bundle.expires_at = datetime.fromisoformat(expires_str).replace(tzinfo=None)
-            except (ValueError, AttributeError):
-                pass
-        else:
-            bundle.expires_at = None
-
-    # Stock mode fields
-    if "stock_mode" in data:
-        try:
-            bundle.stock_mode = BundleStockMode(data["stock_mode"])
-        except ValueError:
-            pass
-
-    if "storage_id" in data:
-        bundle.storage_id = data["storage_id"]
-
-    if "storage_name" in data:
-        bundle.storage_name = data["storage_name"]
-
-    if "ready_quantity" in data:
-        bundle.ready_quantity = data["ready_quantity"]
-
-    # Replace all items if provided
-    if "items" in data:
-        for old_item in bundle.items[:]:
-            db.delete(old_item)
-
-        for item_data in data["items"]:
-            ticker = item_data.get("material_ticker")
-            if ticker:
-                item = BundleItem(
-                    bundle_id=bundle.id,
-                    material_ticker=ticker.upper(),
-                    quantity=item_data.get("quantity", 1),
-                )
-                db.add(item)
-
-    bundle.updated_at = datetime.utcnow()
-
-
-def _update_listing_from_dict(listing: Listing, data: dict) -> None:
-    """Update an existing listing from dict data."""
-    if "quantity" in data:
-        listing.quantity = data["quantity"]
-
-    if "price_type" in data:
-        try:
-            listing.price_type = PriceType(data["price_type"])
-        except ValueError:
-            pass
-
-    if "price_value" in data:
-        listing.price_value = data["price_value"]
-
-    if "price_exchange" in data:
-        listing.price_exchange = data["price_exchange"]
-
-    if "price_cx_is_absolute" in data:
-        listing.price_cx_is_absolute = data["price_cx_is_absolute"]
-
-    if "location" in data:
-        listing.location = data["location"]
-
-    if "storage_id" in data:
-        listing.storage_id = data["storage_id"]
-
-    if "storage_name" in data:
-        listing.storage_name = data["storage_name"]
-
-    if "reserve_quantity" in data:
-        listing.reserve_quantity = data["reserve_quantity"]
-
-    if "listing_type" in data:
-        try:
-            listing.listing_type = ListingType(data["listing_type"])
-        except ValueError:
-            pass
-
-    if "notes" in data:
-        listing.notes = data["notes"]
-
-    if "expires_at" in data:
-        if data["expires_at"]:
-            try:
-                expires_str = data["expires_at"].replace("Z", "+00:00")
-                listing.expires_at = datetime.fromisoformat(expires_str).replace(tzinfo=None)
-            except (ValueError, AttributeError):
-                pass
-        else:
-            listing.expires_at = None
-
-    listing.updated_at = datetime.utcnow()
-
-
-def _is_version_compatible(version: str) -> bool:
+def _is_version_compatible(version: object) -> bool:
     """Check if a schema version is compatible with current version."""
     # For now, we only support 1.x versions
+    if not isinstance(version, str):
+        return False
     try:
         major = int(version.split(".")[0])
         return major == 1

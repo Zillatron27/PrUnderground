@@ -6,17 +6,18 @@ Supports both cookie-based CSRF (standard) and origin-based fallback
 for cross-origin iframe embeds (e.g., Refined PrUn's XIT WEB command).
 """
 
-import os
 import logging
 import secrets
 from typing import Optional
 from fastapi import Request, HTTPException
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 
+from .secret_config import require_secret
+
 logger = logging.getLogger(__name__)
 
 # CSRF configuration
-CSRF_SECRET = os.getenv("CSRF_SECRET", os.getenv("SECRET_KEY", "dev-csrf-secret-change-me"))
+CSRF_SECRET = require_secret("CSRF_SECRET")
 CSRF_TOKEN_MAX_AGE = 2 * 60 * 60  # 2 hours in seconds
 CSRF_COOKIE_NAME = "csrf_token"
 CSRF_FORM_FIELD = "csrf_token"

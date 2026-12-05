@@ -1,18 +1,15 @@
 import logging
-import os
 from datetime import datetime
 from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 
 load_dotenv()
 
-from fastapi import FastAPI, Request, Depends
+from fastapi import FastAPI, Request, Depends, Form
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from sqlalchemy.orm import Session
-from slowapi import Limiter
-from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 
 from .database import engine, Base, get_db
@@ -21,7 +18,9 @@ from .routers import auth, listings, profile, data, bundles, admin
 from .routers.auth import get_current_user, require_user
 from .fio_client import FIOClient, extract_active_production
 from .fio_cache import fio_cache
-from .encryption import decrypt_api_key
+from .encryption import decrypt_api_key, ApiKeyDecryptionError
+from .csrf import verify_csrf
+from .rate_limit import limiter
 from .utils import format_price
 from .audit import AuditLog, log_audit, AuditAction  # Import to register model
 from .template_utils import templates, render_template
@@ -33,7 +32,7 @@ from .services.telemetry import increment_stat, Metrics
 from .scheduler import start_scheduler, stop_scheduler
 
 # App version - single source of truth
-__version__ = "1.1.2"
+__version__ = "1.1.3"
 
 # Configure logging
 logging.basicConfig(
@@ -44,9 +43,6 @@ logger = logging.getLogger(__name__)
 
 # Create database tables
 Base.metadata.create_all(bind=engine)
-
-# Rate limiter setup
-limiter = Limiter(key_func=get_remote_address)
 
 
 @asynccontextmanager
@@ -68,23 +64,6 @@ async def lifespan(app: FastAPI):
         logger.error(f"Startup sync failed: {e}")
     finally:
         db.close()
-
-    # Fail fast if production is running with default/missing secrets
-    if os.getenv("ENVIRONMENT", "").lower() == "production":
-        errors = []
-        session_secret = os.getenv("SESSION_SECRET", "")
-        if not session_secret or session_secret == "dev-secret-change-me":
-            errors.append("SESSION_SECRET is missing or using the dev default")
-        csrf_secret = os.getenv("CSRF_SECRET", "")
-        if not csrf_secret or csrf_secret == "dev-csrf-secret-change-me":
-            errors.append("CSRF_SECRET is missing or using the dev default")
-        if not os.getenv("SECRET_KEY", ""):
-            errors.append("SECRET_KEY is missing (required for Fernet encryption)")
-        if errors:
-            raise RuntimeError(
-                "Refusing to start in production with insecure secrets:\n  - "
-                + "\n  - ".join(errors)
-            )
 
     # Start background scheduler for CX price sync
     start_scheduler()
@@ -161,7 +140,8 @@ async def home(request: Request, db: Session = Depends(get_db)):
 async def about(request: Request, db: Session = Depends(get_db)):
     """About page."""
     current_user = get_current_user(request, db)
-    return templates.TemplateResponse(
+    return render_template(
+        request,
         "about.html",
         {"request": request, "title": "About", "current_user": current_user},
     )
@@ -228,7 +208,10 @@ async def fetch_suggestions(user: User) -> list:
     # Fetch from FIO
     suggestions = []
     if user.fio_api_key:
-        decrypted_key = decrypt_api_key(user.fio_api_key)
+        try:
+            decrypted_key = decrypt_api_key(user.fio_api_key)
+        except ApiKeyDecryptionError:
+            return suggestions
         client = FIOClient(api_key=decrypted_key)
         try:
             production_lines = await client.get_user_production(username)
@@ -322,8 +305,13 @@ async def dashboard_status(request: Request, db: Session = Depends(get_db)):
 
 @app.post("/api/fio/refresh", response_class=HTMLResponse)
 @limiter.limit("5/minute")
-async def refresh_fio_data(request: Request, db: Session = Depends(get_db)):
+async def refresh_fio_data(
+    request: Request,
+    csrf_token: str = Form(None),
+    db: Session = Depends(get_db),
+):
     """Force refresh FIO data from API."""
+    await verify_csrf(request, csrf_token)
     user = require_user(request, db)
 
     # Sync FIO data (forced refresh)

@@ -156,7 +156,8 @@ async def browse_listings(
     # Track page view
     increment_stat(db, Metrics.LISTINGS_VIEWED)
 
-    return templates.TemplateResponse(
+    return render_template(
+        request,
         "listings/browse.html",
         {
             "request": request,

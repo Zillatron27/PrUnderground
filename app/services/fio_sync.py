@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..models import User, Listing, Bundle, BundleStockMode
 from ..fio_client import FIOClient, extract_storage_locations
-from ..encryption import decrypt_api_key
+from ..encryption import decrypt_api_key, ApiKeyDecryptionError
 from .planet_sync import get_cx_station_names
 
 logger = logging.getLogger(__name__)
@@ -45,7 +45,11 @@ async def sync_user_fio_data(user: User, db: Session, force: bool = False) -> bo
         return False
 
     # Decrypt the API key before use
-    decrypted_key = decrypt_api_key(user.fio_api_key)
+    try:
+        decrypted_key = decrypt_api_key(user.fio_api_key)
+    except ApiKeyDecryptionError:
+        logger.error(f"Cannot sync FIO data for {user.fio_username}: stored API key is unreadable")
+        return False
     client = FIOClient(api_key=decrypted_key)
 
     try:

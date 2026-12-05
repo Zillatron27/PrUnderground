@@ -83,7 +83,8 @@ python -c "import secrets; print(secrets.token_hex(32))"
 Required environment variables:
 
 ```
-# Security secrets (generate unique values for each)
+# Security secrets: all three are required, at least 32 characters each.
+# The app refuses to start if any is missing or left as a placeholder.
 SECRET_KEY=your-secret-key-here
 SESSION_SECRET=your-session-secret-here
 CSRF_SECRET=your-csrf-secret-here
@@ -109,6 +110,19 @@ python scripts/add_low_stock_threshold.py
 python scripts/add_discord_template.py
 python scripts/add_exchange_table.py
 python scripts/add_usage_stats.py
+
+# Later migrations:
+python scripts/migrate_bundle_stock_mode.py  # v1.0.4
+python scripts/add_theme_columns.py          # v1.1.1
+python scripts/add_contact_columns.py        # v1.1.2
+python scripts/add_session_version.py        # v1.1.3
+```
+
+### Tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
 ```
 
 ## Tech Stack

@@ -45,7 +45,10 @@
                 {% if is_admin(current_user) %}
                 <a href="/admin/stats" class="nav-admin">Admin</a>
                 {% endif %}
-                <a href="/auth/logout">Logout</a>
+                <form method="post" action="/auth/logout" class="nav-logout-form">
+                    <input type="hidden" name="{{ csrf_field_name }}" value="{{ csrf_token }}">
+                    <button type="submit" class="nav-logout">Logout</button>
+                </form>
             {% else %}
                 <a href="/auth/login">Login</a>
             {% endif %}

@@ -104,24 +104,30 @@ class FIOClient:
         """Get user's rented warehouse locations with names."""
         return await self._get(f"/sites/warehouses/{username}") or []
 
-    async def verify_api_key(self, username: str) -> dict:
+    async def get_key_owner(self) -> str:
         """
-        Verify an API key by attempting to fetch user data.
-        Returns user data if successful, raises FIOAuthError if not.
+        Return the FIO username that this client's API key belongs to.
+
+        GET /auth is the only FIO call that answers "whose key is this?". Every
+        per-user data endpoint also succeeds for keys that have merely been
+        granted permission on that user, so a successful data fetch says
+        nothing about who the requester is.
+
+        Raises FIOAuthError if FIO does not recognise the key.
         """
-        # Try to get user's sites - this requires valid auth and has the most data
-        sites = await self.get_user_sites(username)
-        if sites is None:
-            raise FIOAuthError("Could not verify API key - no data returned")
+        response = await self._client.get(
+            f"{self.base_url}/auth", headers=self._get_headers()
+        )
+        if response.status_code == 401:
+            raise FIOAuthError("Authentication failed - check API key")
+        if response.status_code != 200:
+            raise FIOError(f"FIO API error: {response.status_code}")
 
-        # Get planets for location info
-        planets = await self.get_user_planets(username)
-
-        return {
-            "username": username,
-            "sites": sites,
-            "planets": planets or [],
-        }
+        # FIO answers with the bare username as text/plain.
+        owner = response.text.strip()
+        if not owner:
+            raise FIOError("FIO did not say who the API key belongs to")
+        return owner
 
 
 class FIOError(Exception):

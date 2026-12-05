@@ -20,6 +20,10 @@ from .auth import require_user
 
 router = APIRouter(prefix="/data", tags=["data"])
 
+# Largest import file accepted. A full backup of a busy seller is a few tens of
+# KiB, so 1 MiB leaves ample room while bounding memory per request.
+MAX_IMPORT_BYTES = 1024 * 1024
+
 
 # --- Export Endpoints ---
 
@@ -70,19 +74,31 @@ async def import_data_endpoint(
     except ValueError:
         raise HTTPException(status_code=400, detail=f"Invalid mode: {mode}")
 
-    # Read and parse file
+    # The multipart parser has already spooled the upload (to disk past its
+    # in-memory threshold), so the declared size is checked first, and the
+    # read is capped one byte past the limit so an upload that misreports its
+    # size is still never read into memory whole.
+    if file.size is not None and file.size > MAX_IMPORT_BYTES:
+        raise HTTPException(status_code=413, detail="Import file is larger than 1 MiB")
+    content = await file.read(MAX_IMPORT_BYTES + 1)
+    if len(content) > MAX_IMPORT_BYTES:
+        raise HTTPException(status_code=413, detail="Import file is larger than 1 MiB")
+
     try:
-        content = await file.read()
         data = json.loads(content.decode("utf-8"))
     except json.JSONDecodeError as e:
         raise HTTPException(status_code=400, detail=f"Invalid JSON: {str(e)}")
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Failed to read file: {str(e)}")
 
-    # Perform import
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=400, detail="Invalid JSON: expected an object")
+
     result = import_json(data, user, db, import_mode)
 
     if not result.success:
-        raise HTTPException(status_code=400, detail=result.error)
+        # detail keeps the message the account page shows; the rest of the
+        # result rides along so a client can list the per-record errors.
+        return JSONResponse(status_code=400, content={"detail": result.error, **result.to_dict()})
 
     return JSONResponse(content=result.to_dict())

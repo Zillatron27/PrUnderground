@@ -56,7 +56,8 @@ async def browse_bundles(
         b.location for b in all_bundles if b.location
     ))
 
-    return templates.TemplateResponse(
+    return render_template(
+        request,
         "bundles/browse.html",
         {
             "request": request,

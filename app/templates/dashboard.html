@@ -15,6 +15,7 @@
         <div class="dashboard-actions">
             <button class="btn btn-secondary" id="refresh-fio-btn"
                     hx-post="/api/fio/refresh"
+                    hx-vals='{"csrf_token": "{{ csrf_token }}"}'
                     hx-target="#fio-status"
                     hx-swap="innerHTML">
                 <span class="btn-spinner htmx-indicator">

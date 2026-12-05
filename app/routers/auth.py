@@ -1,12 +1,10 @@
-import os
 import logging
 from fastapi import APIRouter, Depends, HTTPException, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from typing import Optional
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
-from slowapi import Limiter
-from slowapi.util import get_remote_address
 
 from ..database import get_db
 from ..models import User
@@ -14,33 +12,40 @@ from ..fio_client import FIOClient, FIOAuthError, FIOError
 from ..audit import log_audit, AuditAction
 from ..csrf import verify_csrf, get_cookie_settings
 from ..template_utils import render_template
-from ..encryption import encrypt_api_key, decrypt_api_key
+from ..encryption import encrypt_api_key, decrypt_api_key, ApiKeyDecryptionError
+from ..rate_limit import limiter
+from ..secret_config import require_secret
 from ..services.telemetry import increment_stat, Metrics
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-limiter = Limiter(key_func=get_remote_address)
 
 # Session cookie configuration
-SESSION_SECRET = os.getenv("SESSION_SECRET", os.getenv("SECRET_KEY", "dev-secret-change-me"))
+SESSION_SECRET = require_secret("SESSION_SECRET")
 SESSION_MAX_AGE = 30 * 24 * 60 * 60  # 30 days in seconds
 session_serializer = URLSafeTimedSerializer(SESSION_SECRET, salt="session")
 
 
-def sign_session(user_id: int) -> str:
-    """Create a signed session token for a user."""
-    return session_serializer.dumps({"user_id": user_id})
-
-
-def verify_session(token: str) -> Optional[int]:
+def sign_session(user: User) -> str:
     """
-    Verify a signed session token and return the user_id.
+    Create a signed session token for a user.
+
+    The token carries the user's current session_version so that every token
+    issued before a logout stops working (see get_current_user).
+    """
+    return session_serializer.dumps(
+        {"user_id": user.id, "session_version": user.session_version}
+    )
+
+
+def verify_session(token: str) -> Optional[dict]:
+    """
+    Verify a signed session token and return its payload.
     Returns None if token is invalid or expired.
     """
     try:
-        data = session_serializer.loads(token, max_age=SESSION_MAX_AGE)
-        return data.get("user_id")
+        return session_serializer.loads(token, max_age=SESSION_MAX_AGE)
     except SignatureExpired:
         logger.debug("Session token expired")
         return None
@@ -50,6 +55,36 @@ def verify_session(token: str) -> Optional[int]:
     except Exception as e:
         logger.warning(f"Session verification error: {e}")
         return None
+
+
+def find_user_by_fio_username(db: Session, fio_username: str) -> User | None:
+    """
+    Find a user by FIO username, ignoring case.
+
+    This is an exact comparison on purpose. A LIKE match would treat "_" and
+    "%" in the typed name as wildcards and could return someone else's account.
+    """
+    return (
+        db.query(User)
+        .filter(func.lower(User.fio_username) == fio_username.lower())
+        .first()
+    )
+
+
+async def require_key_owned_by(client: FIOClient, fio_username: str) -> None:
+    """
+    Prove that the API key held by `client` belongs to `fio_username`.
+
+    Logging in as an account requires the requester to hold that account's own
+    key. Raises FIOAuthError if FIO says the key belongs to anyone else.
+    """
+    key_owner = await client.get_key_owner()
+    if key_owner.lower() != fio_username.lower():
+        logger.warning(
+            f"API key owner mismatch: key belongs to {key_owner!r}, "
+            f"login attempted as {fio_username!r}"
+        )
+        raise FIOAuthError("That API key does not belong to this FIO account.")
 
 
 @router.get("/login", response_class=HTMLResponse)
@@ -77,9 +112,7 @@ async def check_user(
     await verify_csrf(request, csrf_token)
     fio_username = fio_username.strip()
 
-    existing_user = db.query(User).filter(
-        User.fio_username.ilike(fio_username)
-    ).first()
+    existing_user = find_user_by_fio_username(db, fio_username)
 
     return render_template(
         request,
@@ -113,7 +146,7 @@ async def connect_fio(
     client = FIOClient(api_key=fio_api_key)
 
     try:
-        user_data = await client.verify_api_key(fio_username)
+        await require_key_owned_by(client, fio_username)
         # Fetch user info for company details
         user_info = await client.get_user_info(fio_username)
     except FIOAuthError as e:
@@ -164,9 +197,7 @@ async def connect_fio(
     company_name = user_info.get("CompanyName") if user_info else None
 
     # Check if user exists
-    existing_user = db.query(User).filter(
-        User.fio_username.ilike(fio_username)
-    ).first()
+    existing_user = find_user_by_fio_username(db, fio_username)
 
     if existing_user:
         # Update existing user (encrypt API key before storing)
@@ -200,7 +231,7 @@ async def connect_fio(
     settings = get_cookie_settings(request)
     response.set_cookie(
         key="session",
-        value=sign_session(user.id),
+        value=sign_session(user),
         httponly=True,
         max_age=SESSION_MAX_AGE,
         **settings,  # samesite and secure
@@ -222,11 +253,15 @@ async def account_page(
     # Decrypt first since it's stored encrypted
     masked_key = None
     if user.fio_api_key:
-        key = decrypt_api_key(user.fio_api_key)
-        if len(key) > 12:
-            masked_key = f"{key[:8]}...{key[-4:]}"
+        try:
+            key = decrypt_api_key(user.fio_api_key)
+        except ApiKeyDecryptionError:
+            masked_key = "unreadable - please enter your API key again"
         else:
-            masked_key = "****"
+            if len(key) > 12:
+                masked_key = f"{key[:8]}...{key[-4:]}"
+            else:
+                masked_key = "****"
 
     return render_template(
         request,
@@ -258,7 +293,7 @@ async def refresh_api_key(
     # Verify the new key works
     client = FIOClient(api_key=fio_api_key)
     try:
-        await client.verify_api_key(user.fio_username)
+        await require_key_owned_by(client, user.fio_username)
         user_info = await client.get_user_info(user.fio_username)
 
         # Update user record (encrypt API key before storing)
@@ -466,18 +501,30 @@ async def preview_discord_template(
     return HTMLResponse(f'<div class="discord-preview-content">{formatted}</div>')
 
 
-@router.get("/logout")
-async def logout(request: Request, db: Session = Depends(get_db)):
-    """Log out the current user."""
-    # Log the logout before clearing the session
+@router.post("/logout")
+async def logout(
+    request: Request,
+    csrf_token: str = Form(None),
+    db: Session = Depends(get_db),
+):
+    """
+    Log out the current user on every device.
+
+    Bumping session_version invalidates all of the user's existing session
+    tokens, not just the cookie in this browser. A session token is otherwise
+    valid for 30 days wherever a copy of it exists.
+    """
+    await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
     if user:
+        user.session_version += 1
+        db.commit()
         log_audit(db, AuditAction.USER_LOGOUT, user_id=user.id)
 
     response = RedirectResponse(url="/", status_code=303)
-    response.delete_cookie(key="session")
-    # Also delete old cookie name for migration
-    response.delete_cookie(key="user_id")
+    # The deletion must carry the same SameSite/Secure attributes the cookie
+    # was set with, or browsers ignore it inside the cross-site APEX iframe.
+    response.delete_cookie(key="session", httponly=True, **get_cookie_settings(request))
     return response
 
 
@@ -487,15 +534,21 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User | 
     if not session_token:
         return None
 
-    user_id = verify_session(session_token)
-    if not user_id:
+    session = verify_session(session_token)
+    if not session or not session.get("user_id"):
         return None
 
+    user_id = session["user_id"]
     try:
-        return db.query(User).filter(User.id == user_id).first()
+        user = db.query(User).filter(User.id == user_id).first()
     except Exception as e:
         logger.error(f"Database error looking up user {user_id}: {e}")
         return None
+
+    # A token from before the user's last logout carries an older version.
+    if user is None or session.get("session_version") != user.session_version:
+        return None
+    return user
 
 
 def require_user(request: Request, db: Session = Depends(get_db)) -> User:

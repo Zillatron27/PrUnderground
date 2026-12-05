@@ -288,7 +288,10 @@
     </section>
 
     <div class="account-actions">
-        <a href="/auth/logout" class="btn btn-danger">Log Out</a>
+        <form method="post" action="/auth/logout">
+            <input type="hidden" name="{{ csrf_field_name }}" value="{{ csrf_token }}">
+            <button type="submit" class="btn btn-danger">Log Out</button>
+        </form>
     </div>
 </div>
 
@@ -307,6 +310,22 @@ document.addEventListener('DOMContentLoaded', function() {
         htmx.trigger(textarea, 'input');
     }
 });
+
+// Lists the records the server refused, one per line. Built with textContent
+// because the labels come from the uploaded file.
+function appendRejectedRecords(resultDiv, rejectedRecords) {
+    if (!rejectedRecords || rejectedRecords.length === 0) {
+        return;
+    }
+    const list = document.createElement('ul');
+    rejectedRecords.forEach(function(rejected) {
+        const item = document.createElement('li');
+        const label = rejected.label ? ` (${rejected.label})` : '';
+        item.textContent = `${rejected.section} #${rejected.index + 1}${label}: ${rejected.message}`;
+        list.appendChild(item);
+    });
+    resultDiv.appendChild(list);
+}
 
 document.getElementById('import-form').addEventListener('submit', async function(e) {
     e.preventDefault();
@@ -332,11 +351,13 @@ document.getElementById('import-form').addEventListener('submit', async function
         if (response.ok) {
             resultDiv.className = 'import-result success';
             resultDiv.textContent = `Import successful: ${result.added} added, ${result.updated} updated, ${result.skipped} skipped` +
-                (result.deleted > 0 ? `, ${result.deleted} deleted` : '');
+                (result.deleted > 0 ? `, ${result.deleted} deleted` : '') +
+                (result.invalid > 0 ? ` (${result.invalid} invalid, listed below)` : '');
         } else {
             resultDiv.className = 'import-result error';
             resultDiv.textContent = `Import failed: ${result.detail || 'Unknown error'}`;
         }
+        appendRejectedRecords(resultDiv, result.errors);
     } catch (err) {
         resultDiv.className = 'import-result error';
         resultDiv.textContent = `Import failed: ${err.message}`;

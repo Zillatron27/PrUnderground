@@ -174,6 +174,28 @@ body.loading #global-spinner::after {
     text-decoration: none;
 }
 
+/* Logout is a form POST, so it is a button made to look like the nav links */
+.nav-logout-form {
+    display: flex;
+}
+
+.nav-logout {
+    background: none;
+    border: none;
+    font-family: inherit;
+    font-size: var(--text-sm);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+    padding: var(--space-xs) 0;
+    cursor: pointer;
+    text-align: left;
+}
+
+.nav-logout:hover {
+    color: var(--accent-cyan);
+}
+
 /* ----------------------------------------
    Hamburger Menu (CSS-only)
    ---------------------------------------- */
@@ -1561,6 +1583,11 @@ html.force-narrow .nav-links a:last-child {
     border-bottom: none;
 }
 
+html.force-narrow .nav-logout {
+    flex: 1;
+    padding: var(--space-sm) var(--space-md);
+}
+
 /* Hide chrome (embed or ?chrome=0) */
 html.no-chrome .footer {
     display: none;
@@ -1666,6 +1693,11 @@ html.force-desktop .nav-links {
 
     .nav-links a:last-child {
         border-bottom: none;
+    }
+
+    .nav-logout {
+        flex: 1;
+        padding: var(--space-sm) var(--space-md);
     }
 
     /* Filter form reflow */

@@ -3,9 +3,9 @@
 from datetime import datetime
 from typing import Iterable, Optional
 
-from sqlalchemy import case, func
+from sqlalchemy import and_, case, func
 
-from .models import Bundle, BundleStockMode, Listing, PriceType
+from .models import Bundle, BundleStockMode, Exchange, Listing, PriceType
 
 
 def clean_str(val: Optional[str]) -> Optional[str]:
@@ -70,6 +70,28 @@ def calculate_cx_actual_price(cx_ask: float, offset: float, is_absolute: bool) -
         return cx_ask + offset
     else:
         return cx_ask * (1 + offset / 100)
+
+
+# SQL mirror of the per-unit price a buyer sees, for sorting listings by price.
+# An absolute price is itself; a CX-relative one is calculate_cx_actual_price
+# above applied to the cached CX ask, and unknown (NULL) when there is no ask,
+# because its stored offset is not a price. The query must outer-join
+# Exchange on the listing's ticker and price_exchange.
+LISTING_PRICE_SQL = case(
+    (
+        Listing.price_type == PriceType.CX_RELATIVE,
+        case(
+            (Listing.price_cx_is_absolute.is_(True), Exchange.price_ask + Listing.price_value),
+            else_=Exchange.price_ask * (1 + Listing.price_value / 100.0),
+        ),
+    ),
+    else_=Listing.price_value,
+)
+
+LISTING_PRICE_EXCHANGE_JOIN = and_(
+    Exchange.material_ticker == Listing.material_ticker,
+    Exchange.exchange_code == Listing.price_exchange,
+)
 
 
 # Stock status values shared by listings and bundles. None (no status) is not

@@ -258,6 +258,17 @@ def add_bundle(
     return bundle
 
 
+def table_body(html: str) -> str:
+    """The listing/bundle rows only, so page chrome cannot satisfy an assertion."""
+    return html.split("<tbody", 1)[1].split("</tbody>", 1)[0]
+
+
+def listing_order(html: str, tickers: list[str]) -> list[str]:
+    """The given tickers in the order their rows appear on a listings page."""
+    body = table_body(html)
+    return sorted(tickers, key=lambda ticker: body.index(f'data-copy="{ticker}"'))
+
+
 def log_in_as(browser: TestClient, user: User) -> str:
     """Give `browser` a valid session cookie for `user`; return the token."""
     token = sign_session(user)

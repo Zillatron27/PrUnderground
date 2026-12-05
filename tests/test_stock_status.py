@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.models import BundleStockMode, Listing
 from app.utils import LISTING_STATUS_ORDER, get_bundle_stock_status, get_stock_status
 
-from .conftest import add_bundle, add_listing, log_in_as, make_user
+from .conftest import add_bundle, add_listing, listing_order, log_in_as, make_user, table_body
 
 # Quantity -> expected status, with the default listing threshold of 10.
 LISTING_MATRIX = [
@@ -41,11 +41,6 @@ def linked_fields(quantity: Optional[int]) -> dict[str, Any]:
 
 def unlinked_fields(quantity: Optional[int]) -> dict[str, Any]:
     return {"storage_id": None, "quantity": quantity, "available_quantity": DECOY}
-
-
-def table_body(html: str) -> str:
-    """The listing/bundle rows only, so page chrome cannot satisfy an assertion."""
-    return html.split("<tbody", 1)[1].split("</tbody>", 1)[0]
 
 
 def assert_status_rendered(body: str, status: Optional[str]) -> None:
@@ -180,12 +175,6 @@ def test_browse_page_keeps_unlimited_and_mto_badges(client: TestClient, db: Sess
 
 
 # --- Sorting ---------------------------------------------------------------
-
-def listing_order(html: str, tickers: list[str]) -> list[str]:
-    """The given tickers in the order their rows appear on the page."""
-    body = table_body(html)
-    return sorted(tickers, key=lambda ticker: body.index(f'data-copy="{ticker}"'))
-
 
 def make_status_mix(db: Session) -> list[Listing]:
     """One listing per status, mixing linked and manual listings."""

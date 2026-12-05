@@ -7,12 +7,18 @@ from typing import Optional
 from sqlalchemy import case
 
 from ..database import get_db
-from ..models import Bundle, User, Listing, PriceType
+from ..models import Bundle, Exchange, User, Listing, PriceType
 from ..services.fio_lookup import load_production_suggestions, load_storage_locations
 from ..services.material_sync import get_all_materials_from_db, get_material_categories, get_material_category_map
 from ..services.planet_sync import get_all_locations_from_db
 from ..schemas import ListingImport, validate_form
-from ..utils import LISTING_STATUS_ORDER, clear_fio_quantity_if_relinked, format_price
+from ..utils import (
+    LISTING_PRICE_EXCHANGE_JOIN,
+    LISTING_PRICE_SQL,
+    LISTING_STATUS_ORDER,
+    clear_fio_quantity_if_relinked,
+    format_price,
+)
 from ..services.fio_sync import get_sync_staleness
 from ..services.cx_sync import get_cx_prices_bulk, get_sync_age_string as get_cx_sync_age
 from ..audit import log_audit, AuditAction
@@ -30,7 +36,7 @@ DEFAULT_SORT = [("status", "asc"), ("updated", "desc")]
 SORTABLE_COLUMNS = {
     "material": Listing.material_ticker,
     "quantity": Listing.effective_quantity,
-    "price": Listing.price_value,
+    "price": LISTING_PRICE_SQL,
     "location": Listing.storage_name,
     "updated": Listing.updated_at,
     "status": LISTING_STATUS_ORDER,
@@ -93,20 +99,24 @@ async def browse_listings(
 
     # Parse and apply multi-column sorting
     sort_spec = parse_sort_param(sort)
+    # The price sort needs the cached CX ask to calculate CX-relative prices.
+    if any(col_name == "price" for col_name, _ in sort_spec):
+        query = query.outerjoin(Exchange, LISTING_PRICE_EXCHANGE_JOIN)
     for col_name, direction in sort_spec:
         column = SORTABLE_COLUMNS[col_name]
         if col_name == "price":
-            # Special handling: contact_me (NULL price_value) sorts last
+            # Listings with a known price first, in either direction; then
+            # CX-relative listings with no CX price to calculate from; contact
+            # me last.
+            price_group = case(
+                (Listing.price_type == PriceType.CONTACT_ME, 2),
+                (column.is_(None), 1),
+                else_=0,
+            )
             if direction == "asc":
-                query = query.order_by(
-                    case((Listing.price_type == PriceType.CONTACT_ME, 1), else_=0),
-                    column.asc()
-                )
+                query = query.order_by(price_group, column.asc())
             else:
-                query = query.order_by(
-                    case((Listing.price_type == PriceType.CONTACT_ME, 1), else_=0),
-                    column.desc()
-                )
+                query = query.order_by(price_group, column.desc())
         elif col_name == "status":
             # Computed expression — use asc/desc directly
             if direction == "asc":

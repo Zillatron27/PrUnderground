@@ -70,6 +70,7 @@ class ThemeTokens:
     badge_text_unlimited: str
     badge_text_info: str  # Standing badge
     badge_text_special: str
+    border_input: str  # boundary of form fields, 3:1 against what is around them
 
 
 @dataclass(frozen=True)
@@ -152,6 +153,7 @@ MUST_READ_ON: dict[str, tuple[str, ...]] = {
 }
 
 WCAG_AA_TEXT = 4.5
+WCAG_NON_TEXT = 3.0
 
 
 def hex_to_rgb(value: str) -> Rgb:
@@ -251,6 +253,13 @@ def rule_tokens(values: dict[str, str]) -> dict[str, str]:
     criticalBadgeText does) by the least amount that reads at 4.5:1 on the
     tint over every row background a badge sits on. The tint and border keep
     the badge colour itself.
+
+    border_input: a form field is a bg-tertiary box on a bg-secondary (or
+    bg-primary) surface, both dark, and its subtle border was about 1.2:1
+    against either, so the field had no visible edge. The border is
+    border-strong lifted towards text-secondary by the least amount that
+    gives 3:1 (WCAG 1.4.11, non-text contrast) against the field's fill and
+    every surface a field sits on.
     """
     danger_fill = adjust_until_contrast(
         values["color_error"], values["bg_primary"], [values["text_primary"]], WCAG_AA_TEXT
@@ -263,6 +272,12 @@ def rule_tokens(values: dict[str, str]) -> dict[str, str]:
         colour = values[colour_token]
         tints = [interpolate(row, colour, BADGE_TINT) for row in (values[name] for name in BADGE_ROWS)]
         tokens[badge_token] = adjust_until_contrast(colour, "#ffffff", tints, WCAG_AA_TEXT)
+    tokens["border_input"] = adjust_until_contrast(
+        values["border_strong"],
+        values["text_secondary"],
+        [values["bg_primary"], values["bg_secondary"], values["bg_tertiary"]],
+        WCAG_NON_TEXT,
+    )
     return tokens
 
 

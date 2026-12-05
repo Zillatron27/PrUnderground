@@ -153,9 +153,8 @@ def test_account_page_has_one_labelled_radio_per_preset(client: TestClient, db: 
 # rather than with app.themes.contrast_ratio so the test does not trust the
 # code it checks.
 #
-# No assertion is made for --border-medium as a component boundary (3:1):
-# inputs are bounded by their --bg-tertiary fill and --border-subtle, never by
-# --border-medium alone.
+# Form fields are bounded by --border-input, asserted at 3:1 (non-text
+# contrast) below.
 
 AA_TEXT = 4.5
 
@@ -247,3 +246,11 @@ def test_badge_text_reads_on_its_tint_over_every_row(preset, text: str, colour: 
         tint = _over(getattr(tokens, row), getattr(tokens, colour), 0.15)
         ratio = _contrast(getattr(tokens, text), tint)
         assert ratio >= AA_TEXT, f"{preset.id}: {text} on {colour} tint over {row} is {ratio:.2f}:1"
+
+
+@pytest.mark.parametrize("preset", PRESETS, ids=lambda preset: preset.id)
+def test_form_field_border_is_visible_against_its_fill_and_surfaces(preset) -> None:
+    tokens = preset.tokens
+    for surface in ("bg_primary", "bg_secondary", "bg_tertiary"):
+        ratio = _contrast(tokens.border_input, getattr(tokens, surface))
+        assert ratio >= 3.0, f"{preset.id}: border_input on {surface} is {ratio:.2f}:1"

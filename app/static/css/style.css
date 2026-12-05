@@ -56,6 +56,14 @@ a:hover {
     text-decoration: underline;
 }
 
+/* Links inside running text (paragraphs, list items, the footer line) are
+   underlined: their accent colour alone is under 3:1 against the text
+   around them, so colour would be the only thing marking them as links. */
+p a:not(.btn),
+li a:not(.btn) {
+    text-decoration: underline;
+}
+
 /* Keyboard focus: every focusable element gets a ring in the interactive
    accent, which has at least 3:1 against every surface in every preset
    (tests/test_themes.py). :focus-visible leaves mouse clicks on buttons and

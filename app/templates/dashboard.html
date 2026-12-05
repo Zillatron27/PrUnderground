@@ -28,7 +28,7 @@
         </div>
     </header>
 
-    <div class="fio-status-bar" id="fio-status"
+    <div class="fio-status-bar" id="fio-status" role="status"
          hx-get="/api/dashboard/status" hx-trigger="fioLoaded from:body" hx-swap="innerHTML">
         {% if current_user.fio_last_synced %}
         <span class="fio-refresh-status">FIO data: {{ get_sync_staleness(current_user) }}</span>

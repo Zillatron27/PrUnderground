@@ -9,7 +9,7 @@ import re
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from .conftest import add_bundle, add_listing, log_in_as, make_user
+from .conftest import add_bundle, add_listing, log_in_as, make_user, post_form
 
 
 def test_appearance_option_groups_are_labelled_radio_groups(client: TestClient, db: Session) -> None:
@@ -142,3 +142,17 @@ def test_bundle_item_fields_and_the_discord_text_are_labelled(client: TestClient
     assert all('aria-label="Quantity"' in field for field in quantities)
     assert 'aria-labelledby="discord-export-title" aria-describedby="discord-export-hint"' in dashboard
     assert '<h2 id="discord-export-title">Share to Discord</h2>' in dashboard
+
+
+def test_errors_are_alerts_and_confirmations_are_status_messages(client: TestClient, db: Session) -> None:
+    user = make_user(db, "alice")
+    log_in_as(client, user)
+
+    account = client.get("/auth/account?updated=1&contact_updated=1&template_updated=1").text
+    dashboard = client.get("/dashboard").text
+    error = post_form(client, "/auth/update-discord-template", {"discord_template": "{nope}"}).text
+
+    assert account.count('<div class="alert alert-success" role="status">') == 3
+    assert '<div id="import-result" class="import-result" role="status"></div>' in account
+    assert '<div class="fio-status-bar" id="fio-status" role="status"' in dashboard
+    assert '<div class="alert alert-error" role="alert">' in error

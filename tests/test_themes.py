@@ -115,3 +115,14 @@ def test_update_theme_requires_login(client: TestClient) -> None:
     response = post_form(client, "/auth/update-theme", {"ui_theme": "crt"})
 
     assert response.status_code == 401
+
+
+def test_account_page_has_one_labelled_radio_per_preset(client: TestClient, db: Session) -> None:
+    log_in_as(client, make_user(db, "alice"))
+
+    html = client.get("/auth/account").text
+
+    values = re.findall(r'<input type="radio" name="ui-theme" value="([^"]+)">', html)
+    assert values == [preset.id for preset in PRESETS]
+    for preset in PRESETS:
+        assert f'<span class="palette-name">{preset.name}</span>' in html

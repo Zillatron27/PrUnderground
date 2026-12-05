@@ -4283,6 +4283,48 @@ html.force-desktop .nav-links {
     color: var(--text-primary);
 }
 
+/* UI theme options reuse the palette option layout. Their radios stay in the
+   accessibility tree (visually hidden, not display:none) so the group is
+   keyboard operable, and the focused option gets a visible ring. */
+.ui-theme-option input[type="radio"] {
+    display: inline;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.ui-theme-option:has(input:focus-visible) {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
+/* Selection is shown by a check mark as well as the border colour. The mark's
+   space is always reserved so selecting does not shift the options. */
+.ui-theme-option .palette-name::before {
+    content: "\2713\00a0" / "";
+    visibility: hidden;
+}
+
+.ui-theme-option input:checked ~ .palette-name::before {
+    visibility: visible;
+}
+
+/* Swatch: background, surface and accent of the preset named by its own
+   data-ui-theme attribute, which scopes the colour tokens to that preset. */
+.ui-theme-swatch {
+    display: inline-block;
+    width: 30px;
+    height: 14px;
+    border: 1px solid var(--border-strong);
+    background: linear-gradient(to right,
+        var(--bg-primary) 0 34%,
+        var(--bg-secondary) 34% 67%,
+        var(--accent-primary) 67%);
+}
+
 /* Style options (Filled vs Lite) */
 .style-options {
     display: flex;

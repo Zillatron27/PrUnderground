@@ -182,8 +182,9 @@ function updateThemeSelector(theme) {
         }
     });
 
-    // New palette options (compact horizontal)
-    const paletteOptions = document.querySelectorAll('.palette-option');
+    // New palette options (compact horizontal). UI theme options share the
+    // palette-option class for layout but are handled by the UI theme code.
+    const paletteOptions = document.querySelectorAll('.palette-option:not(.ui-theme-option)');
     paletteOptions.forEach(function(option) {
         const input = option.querySelector('input[type="radio"]');
         if (input && input.value === theme) {
@@ -211,8 +212,8 @@ function initThemeSelector() {
         });
     });
 
-    // New palette options
-    const paletteOptions = document.querySelectorAll('.palette-option');
+    // New palette options (not the UI theme options, see updateThemeSelector)
+    const paletteOptions = document.querySelectorAll('.palette-option:not(.ui-theme-option)');
     paletteOptions.forEach(function(option) {
         option.addEventListener('click', function() {
             const input = this.querySelector('input[type="radio"]');
@@ -225,6 +226,51 @@ function initThemeSelector() {
     // Initialize UI with current theme
     const currentTheme = getTheme();
     updateThemeSelector(currentTheme);
+}
+
+// ========================================
+// UI Theme (site colours, presets from app/themes.py)
+// ========================================
+
+/**
+ * Get the current UI theme id (set by the inline script in base.html)
+ */
+function getUiTheme() {
+    return document.documentElement.getAttribute('data-ui-theme');
+}
+
+/**
+ * Apply a UI theme immediately (live preview) and persist it
+ */
+function setUiTheme(themeId) {
+    document.documentElement.setAttribute('data-ui-theme', themeId);
+    updateUiThemeSelector(themeId);
+    saveThemePreference('ui_theme', themeId);
+}
+
+/**
+ * Show which UI theme option is selected
+ */
+function updateUiThemeSelector(themeId) {
+    document.querySelectorAll('.ui-theme-option').forEach(function(option) {
+        var input = option.querySelector('input[type="radio"]');
+        var selected = input.value === themeId;
+        option.classList.toggle('selected', selected);
+        input.checked = selected;
+    });
+}
+
+/**
+ * Wire up the UI theme picker on the account page. Listens for 'change' on
+ * the radios so mouse, touch and arrow keys all select a theme.
+ */
+function initUiThemeSelector() {
+    document.querySelectorAll('.ui-theme-option input[type="radio"]').forEach(function(input) {
+        input.addEventListener('change', function() {
+            setUiTheme(input.value);
+        });
+    });
+    updateUiThemeSelector(getUiTheme());
 }
 
 // ========================================
@@ -437,6 +483,7 @@ function initThemeAndStyle() {
 
     // Initialize selectors if on settings page
     initThemeSelector();
+    initUiThemeSelector();
     initStyleSelector();
 
     // Update live preview if present

@@ -167,15 +167,29 @@
     </section>
 
     <section class="account-section">
-        <h2>Material Tile Appearance</h2>
+        <h2>Appearance</h2>
         <p class="section-description">
-            Customize how material tiles are displayed throughout the app.
+            Choose the site's color theme and how material tiles are displayed throughout the app.
         </p>
 
         <div class="theme-selector">
+            {# UI Theme Selection (presets from app/themes.py) #}
+            <div class="theme-section">
+                <div class="theme-section-label" id="ui-theme-label">Theme</div>
+                <div class="palette-options" role="radiogroup" aria-labelledby="ui-theme-label">
+                    {% for preset in ui_theme_presets %}
+                    <label class="palette-option ui-theme-option">
+                        <input type="radio" name="ui-theme" value="{{ preset.id }}">
+                        <span class="ui-theme-swatch" data-ui-theme="{{ preset.id }}" aria-hidden="true"></span>
+                        <span class="palette-name">{{ preset.name }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+
             {# Color Palette Selection #}
             <div class="theme-section">
-                <div class="theme-section-label">Color Palette</div>
+                <div class="theme-section-label">Material Colors</div>
                 <div class="palette-options">
                     <label class="palette-option">
                         <input type="radio" name="palette" value="refined-prun">

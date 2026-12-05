@@ -66,6 +66,34 @@ a:hover {
 }
 
 /* ========================================
+   Skip link
+   The first thing Tab reaches: jumps past the navigation to the page's
+   content. Kept above the top edge until it has focus, so it takes no space.
+   ======================================== */
+.skip-link {
+    position: absolute;
+    top: var(--space-sm);
+    left: var(--space-sm);
+    z-index: 2000;
+    padding: var(--space-sm) var(--space-md);
+    background: var(--bg-secondary);
+    border: 1px solid var(--accent-primary);
+    color: var(--accent-primary);
+    font-size: var(--text-sm);
+    transform: translateY(-200%);
+}
+
+.skip-link:focus {
+    transform: none;
+}
+
+/* <main> takes focus only as the skip link's target; it is not a control,
+   so it gets no focus ring. */
+main:focus {
+    outline: none;
+}
+
+/* ========================================
    Navbar
    ======================================== */
 .navbar {

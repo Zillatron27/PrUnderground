@@ -28,3 +28,13 @@ def test_appearance_option_groups_are_labelled_radio_groups(client: TestClient, 
     # markup (the stylesheet hides them visually only).
     assert len(re.findall(r'<input type="radio" name="palette" value="[^"]+">', html)) == 4
     assert len(re.findall(r'<input type="radio" name="tile-style" value="[^"]+">', html)) == 2
+
+
+def test_every_page_starts_with_a_skip_link_to_main(client: TestClient) -> None:
+    html = client.get("/listings/").text
+
+    assert '<html lang="en"' in html
+    body = html[html.index("<body>"):]
+    first_link = re.search(r"<a [^>]*>", body).group(0)
+    assert first_link == '<a href="#main" class="skip-link">'
+    assert '<main class="container" id="main" tabindex="-1">' in html

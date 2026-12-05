@@ -3505,16 +3505,21 @@ html.force-desktop .nav-links {
     flex-wrap: wrap;
 }
 
+/* Collapsed, the fields are visibility: hidden as well as zero height, so
+   Tab does not stop on fields that cannot be seen; visibility waits for the
+   closing transition to finish. */
 .filter-fields {
     max-height: 0;
     overflow: hidden;
-    transition: max-height 0.3s ease, padding 0.3s ease;
+    visibility: hidden;
+    transition: max-height 0.3s ease, padding 0.3s ease, visibility 0.3s;
     padding: 0 var(--space-md);
 }
 
 .filter-fields.expanded {
     max-height: 200px;
     padding: var(--space-sm) var(--space-md) var(--space-md);
+    visibility: visible;
 }
 
 /* Toggle button state */

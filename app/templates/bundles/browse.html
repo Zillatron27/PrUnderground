@@ -13,7 +13,7 @@
     {# Collapsible filter section #}
     <div class="filter-section">
         <div class="filter-bar">
-            <button type="button" class="btn-small" id="filter-toggle">
+            <button type="button" class="btn-small" id="filter-toggle" aria-expanded="false" aria-controls="filter-fields">
                 <span class="filter-toggle-show">show filters</span>
                 <span class="filter-toggle-hide">hide filters</span>
             </button>
@@ -123,6 +123,7 @@ document.addEventListener('keydown', function(e) {
         const filterSection = document.querySelector('.filter-section');
         filterToggle.addEventListener('click', () => {
             filterFields.classList.toggle('expanded');
+            filterToggle.setAttribute('aria-expanded', filterFields.classList.contains('expanded') ? 'true' : 'false');
             if (filterSection) {
                 filterSection.classList.toggle('filters-expanded', filterFields.classList.contains('expanded'));
             }

@@ -75,3 +75,14 @@ def test_sortable_headers_are_buttons_with_the_sort_state(client: TestClient, db
     assert html.count('<span class="sort-indicator" aria-hidden="true">') == 2
     assert '<span class="visually-hidden">, sorted descending</span>' in html
     assert '<span class="visually-hidden">, sorted ascending</span>' in html
+
+
+def test_filter_toggle_reports_and_controls_the_filter_drawer(client: TestClient) -> None:
+    for path in ("/listings/", "/bundles/"):
+        html = client.get(path).text
+
+        assert (
+            '<button type="button" class="btn-small" id="filter-toggle" aria-expanded="false" '
+            'aria-controls="filter-fields">'
+        ) in html
+        assert '<div class="filter-fields" id="filter-fields">' in html

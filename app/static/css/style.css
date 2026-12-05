@@ -1917,7 +1917,10 @@ html.force-desktop .nav-links {
        size that stays readable, header labels included. Each was measured to
        fit without overflow at 400px and in the embed. */
     #listings-table,
-    #listings-table th {
+    #listings-table th,
+    #bundles-table,
+    #bundles-table th,
+    #bundles-table .btn-sm {
         font-size: 11px;
     }
 
@@ -3415,6 +3418,14 @@ html.force-desktop .nav-links {
     }
     .col-quantity .show-narrow {
         display: none !important;
+    }
+
+    /* The status column is back here, so tables whose text is 11px at this
+       width (see the narrow table rules) tighten their cell padding to fit.
+       Below 451px they keep 4px: the quantity's status mark sits in it. */
+    #bundles-table th,
+    #bundles-table td {
+        padding: 2px;
     }
 }
 

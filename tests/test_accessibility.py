@@ -5,6 +5,7 @@ checked in a browser.
 """
 
 import re
+from datetime import datetime
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -182,3 +183,12 @@ def test_narrow_quantities_carry_their_status_in_words(client: TestClient, db: S
         ("qty-ok", '500<span class="visually-hidden">, in stock</span>'),
         ("qty-neutral", "—"),
     ])
+
+
+def test_stale_stock_warning_is_in_the_text_not_only_a_tooltip(client: TestClient, db: Session) -> None:
+    add_listing(db, make_user(db, "alice"), storage_id="base-1", available_quantity=42,
+                stock_synced_at=datetime(2026, 1, 1, 12, 0, 0))
+
+    html = client.get("/listings/").text
+
+    assert '<span class="visually-hidden">, FIO stock not refreshed in over a day</span>' in html

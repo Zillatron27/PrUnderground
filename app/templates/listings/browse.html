@@ -130,6 +130,7 @@
                 </td>
                 <td class="col-quantity qty-cell"{% if is_sync_stale(listing) %} title="FIO stock not refreshed in over a day"{% endif %}>
                     {{ quantity_display(listing) }}
+                    {%- if is_sync_stale(listing) %}<span class="visually-hidden">, FIO stock not refreshed in over a day</span>{% endif %}
                 </td>
                 <td class="col-price">{{ price_display(listing, cx_prices) }}</td>
                 <td class="col-location">{{ cx_location(listing.storage_name or listing.location) }}</td>

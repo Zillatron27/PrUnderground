@@ -191,17 +191,19 @@ body.loading #global-spinner::after {
 }
 
 /* ----------------------------------------
-   Hamburger Menu (CSS-only)
+   Hamburger Menu
+   A button whose aria-expanded (set by app.js) opens the menu in the
+   narrow layouts. The collapsed menu is visibility: hidden as well as zero
+   height, so its links are out of the Tab order until it opens; visibility
+   waits for the closing transition to finish.
    ---------------------------------------- */
-.nav-toggle-input {
-    display: none;
-}
-
-.nav-toggle-label {
+.nav-toggle {
     display: none;
     cursor: pointer;
     padding: var(--space-sm);
     z-index: 100;
+    background: none;
+    border: none;
 }
 
 .hamburger-icon {
@@ -233,15 +235,15 @@ body.loading #global-spinner::after {
 }
 
 /* Hamburger animation when open */
-.nav-toggle-input:checked + .nav-toggle-label .hamburger-icon {
+.nav-toggle[aria-expanded="true"] .hamburger-icon {
     background: transparent;
 }
 
-.nav-toggle-input:checked + .nav-toggle-label .hamburger-icon::before {
+.nav-toggle[aria-expanded="true"] .hamburger-icon::before {
     transform: rotate(45deg) translate(5px, 5px);
 }
 
-.nav-toggle-input:checked + .nav-toggle-label .hamburger-icon::after {
+.nav-toggle[aria-expanded="true"] .hamburger-icon::after {
     transform: rotate(-45deg) translate(5px, -5px);
 }
 
@@ -1431,7 +1433,7 @@ html.force-narrow .container {
     padding: var(--space-sm);
 }
 
-html.force-narrow .nav-toggle-label {
+html.force-narrow .nav-toggle {
     display: flex;
 }
 
@@ -1446,12 +1448,14 @@ html.force-narrow .nav-links {
     padding: 0;
     max-height: 0;
     overflow: hidden;
-    transition: max-height 0.3s ease, padding 0.3s ease;
+    visibility: hidden;
+    transition: max-height 0.3s ease, padding 0.3s ease, visibility 0.3s;
 }
 
-html.force-narrow .nav-toggle-input:checked ~ .nav-links {
+html.force-narrow .nav-toggle[aria-expanded="true"] ~ .nav-links {
     max-height: 300px;
     padding: var(--space-sm) 0;
+    visibility: visible;
 }
 
 html.force-narrow .nav-links a {
@@ -1478,7 +1482,7 @@ html.no-chrome .nav-logo {
 }
 
 /* Force desktop mode (?embed=0) */
-html.force-desktop .nav-toggle-label {
+html.force-desktop .nav-toggle {
     display: none !important;
 }
 
@@ -1489,6 +1493,7 @@ html.force-desktop .nav-links {
     background: transparent !important;
     border: none !important;
     padding: 0 !important;
+    visibility: visible !important;
 }
 
 /* ----------------------------------------
@@ -1517,7 +1522,7 @@ html.force-desktop .nav-links {
    ---------------------------------------- */
 @media (max-width: 723px) {
     /* Show hamburger menu */
-    .nav-toggle-label {
+    .nav-toggle {
         display: flex;
         align-items: center;
     }
@@ -1537,13 +1542,15 @@ html.force-desktop .nav-links {
         padding: 0;
         max-height: 0;
         overflow: hidden;
-        transition: max-height 0.3s ease, padding 0.3s ease;
+        visibility: hidden;
+        transition: max-height 0.3s ease, padding 0.3s ease, visibility 0.3s;
         z-index: 50;
     }
 
-    .nav-toggle-input:checked ~ .nav-links {
+    .nav-toggle[aria-expanded="true"] ~ .nav-links {
         max-height: 300px;
         padding: var(--space-sm) 0;
+        visibility: visible;
     }
 
     .nav-links a {

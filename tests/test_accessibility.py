@@ -38,3 +38,14 @@ def test_every_page_starts_with_a_skip_link_to_main(client: TestClient) -> None:
     first_link = re.search(r"<a [^>]*>", body).group(0)
     assert first_link == '<a href="#main" class="skip-link">'
     assert '<main class="container" id="main" tabindex="-1">' in html
+
+
+def test_menu_toggle_is_a_named_button_controlling_the_nav_links(client: TestClient) -> None:
+    html = client.get("/listings/").text
+
+    assert (
+        '<button type="button" class="nav-toggle" aria-expanded="false" '
+        'aria-controls="nav-links" aria-label="Menu">'
+    ) in html
+    assert '<div class="nav-links" id="nav-links">' in html
+    assert 'type="checkbox"' not in html

@@ -41,13 +41,12 @@
             <a href="/" class="nav-logo">PrUnderground</a>
         </div>
 
-        <!-- Hamburger toggle (CSS-only, hidden on desktop) -->
-        <input type="checkbox" id="nav-toggle" class="nav-toggle-input" aria-label="Toggle navigation">
-        <label for="nav-toggle" class="nav-toggle-label" aria-hidden="true">
-            <span class="hamburger-icon"></span>
-        </label>
+        <!-- Hamburger toggle (hidden on desktop); app.js opens and closes the menu -->
+        <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Menu">
+            <span class="hamburger-icon" aria-hidden="true"></span>
+        </button>
 
-        <div class="nav-links">
+        <div class="nav-links" id="nav-links">
             {% if current_user %}
                 <a href="/dashboard">Dashboard</a>
             {% endif %}

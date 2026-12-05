@@ -90,6 +90,35 @@ document.addEventListener('click', function(e) {
     }
 });
 
+// ========================================
+// Navigation menu (narrow layouts)
+// ========================================
+
+/**
+ * The hamburger button opens and closes the menu by its aria-expanded,
+ * which the stylesheet reads. Escape closes an open menu and puts focus
+ * back on the button.
+ */
+document.addEventListener('DOMContentLoaded', function() {
+    var toggle = document.querySelector('.nav-toggle');
+    if (!toggle) return;
+
+    function isOpen() {
+        return toggle.getAttribute('aria-expanded') === 'true';
+    }
+
+    toggle.addEventListener('click', function() {
+        toggle.setAttribute('aria-expanded', isOpen() ? 'false' : 'true');
+    });
+
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && isOpen()) {
+            toggle.setAttribute('aria-expanded', 'false');
+            toggle.focus();
+        }
+    });
+});
+
 // Trigger spinner on form submissions
 document.addEventListener('submit', function() {
     showSpinner();

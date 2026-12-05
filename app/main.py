@@ -29,11 +29,15 @@ from .audit import log_audit, AuditAction
 from .template_utils import templates, render_template
 from .services.fio_sync import sync_user_fio_data, get_sync_staleness
 from .services.fio_lookup import load_production_suggestions
-from .services.material_sync import sync_materials, is_material_sync_needed, get_material_category_map
-from .services.planet_sync import sync_planets, is_planet_sync_needed
+from .services.material_sync import get_material_category_map
 from .services.cx_sync import get_cx_prices_bulk, get_sync_age_string as get_cx_sync_age
 from .services.telemetry import increment_stat, Metrics
-from .scheduler import start_scheduler, stop_scheduler
+from .scheduler import (
+    schedule_reference_data_retry,
+    start_scheduler,
+    stop_scheduler,
+    sync_reference_data,
+)
 from .clock import utc_now
 
 # App version - single source of truth
@@ -52,26 +56,14 @@ Base.metadata.create_all(bind=engine)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    # Startup: sync materials and planets if needed
-    from .database import SessionLocal
-    db = SessionLocal()
-    try:
-        if is_material_sync_needed(db):
-            logger.info("Materials table empty or stale, syncing from FIO...")
-            inserted, updated = await sync_materials(db, force=True)
-            logger.info(f"Material sync complete: {inserted} new, {updated} updated")
-
-        if is_planet_sync_needed(db):
-            logger.info("Planets table empty or stale, syncing from FIO...")
-            inserted, updated = await sync_planets(db, force=True)
-            logger.info(f"Planet sync complete: {inserted} new, {updated} updated")
-    except Exception as e:
-        logger.error(f"Startup sync failed: {e}")
-    finally:
-        db.close()
+    # Startup: sync materials and planets if needed. If FIO cannot be reached
+    # and a table is left empty, keep retrying in the background.
+    reference_data_populated = await sync_reference_data()
 
     # Start background scheduler for CX price sync
     start_scheduler()
+    if not reference_data_populated:
+        schedule_reference_data_retry()
 
     yield
 

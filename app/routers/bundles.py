@@ -1,5 +1,6 @@
 """Bundles router - CRUD operations for multi-item bundles."""
 
+import json
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request, Form, Query
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -417,6 +418,36 @@ async def update_bundle(
     return redirect_to(request, "/dashboard")
 
 
+def preview_item_rows(items_json: str) -> Optional[list[tuple[str, int]]]:
+    """
+    The (ticker, quantity) rows the bundle form sent for a preview.
+
+    The form sends a JSON list of {"ticker": ..., "qty": ...} objects; a
+    missing qty means 1, as on the form. Returns None when the list cannot be
+    read: not JSON, not a list, an entry that is not an object, a ticker that
+    is not text or a quantity that is not a whole number. The query string is
+    client-controlled, so none of that may reach the stock arithmetic.
+    """
+    try:
+        entries = json.loads(items_json)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(entries, list):
+        return None
+
+    rows = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            return None
+        ticker = entry.get("ticker", "")
+        quantity = entry.get("qty", 1)
+        # bool is a subclass of int, but true is not a quantity.
+        if not isinstance(ticker, str) or isinstance(quantity, bool) or not isinstance(quantity, int):
+            return None
+        rows.append((ticker.upper(), quantity))
+    return rows
+
+
 @router.get("/api/inventory-preview", response_class=HTMLResponse)
 async def get_inventory_preview(
     request: Request,
@@ -425,17 +456,16 @@ async def get_inventory_preview(
     db: Session = Depends(get_db),
 ) -> HTMLResponse:
     """HTMX endpoint: Get inventory preview for bundle items."""
-    import json
-
     user = require_user(request, db)
 
-    # Parse items JSON
-    try:
-        item_list = json.loads(items)
-    except json.JSONDecodeError:
-        return HTMLResponse("<p class='help-text error-text'>Invalid items format</p>")
-
-    if not item_list:
+    item_rows = preview_item_rows(items)
+    if item_rows is None:
+        return templates.TemplateResponse(
+            request,
+            "partials/bundle_inventory_preview.html",
+            {"request": request, "items_unreadable": True},
+        )
+    if not item_rows:
         return HTMLResponse("")
 
     # The same storage data the dropdown and the dashboard sync use, so the
@@ -454,9 +484,7 @@ async def get_inventory_preview(
             break
 
     # Rows of the same ticker are merged, as saving the bundle will merge them.
-    required_per_ticker = merge_bundle_item_quantities(
-        (item.get("ticker", "").upper(), item.get("qty", 1)) for item in item_list
-    )
+    required_per_ticker = merge_bundle_item_quantities(item_rows)
 
     # Calculate availability for each item
     preview_data = []

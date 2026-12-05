@@ -124,3 +124,21 @@ def test_status_dots_have_their_status_in_words(client: TestClient, db: Session)
         '<span class="status-dot low" role="img" aria-label="Low stock" title="Low stock">',
         '<span class="status-dot instock" role="img" aria-label="In stock" title="In stock">',
     ])
+
+
+def test_bundle_item_fields_and_the_discord_text_are_labelled(client: TestClient, db: Session) -> None:
+    user = make_user(db, "alice")
+    bundle = add_bundle(db, user, items=[("RAT", 2), ("DW", 3)])
+    log_in_as(client, user)
+
+    form = client.get(f"/bundles/{bundle.id}/edit").text
+    dashboard = client.get("/dashboard").text
+
+    tickers = re.findall(r'<input type="text" name="item_ticker_[^"]+"[^>]*>', form)
+    quantities = re.findall(r'<input type="number" name="item_qty_[^"]+"[^>]*>', form)
+    # Two rendered rows plus the row template used by "+ Add Item".
+    assert len(tickers) == len(quantities) == 3
+    assert all('aria-label="Material"' in field for field in tickers)
+    assert all('aria-label="Quantity"' in field for field in quantities)
+    assert 'aria-labelledby="discord-export-title" aria-describedby="discord-export-hint"' in dashboard
+    assert '<h2 id="discord-export-title">Share to Discord</h2>' in dashboard

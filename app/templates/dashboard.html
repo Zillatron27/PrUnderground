@@ -201,10 +201,11 @@
     </section>
 
     <section class="discord-export">
-        <h2>Share to Discord</h2>
-        <p>Edit if needed, then copy:</p>
+        <h2 id="discord-export-title">Share to Discord</h2>
+        <p id="discord-export-hint">Edit if needed, then copy:</p>
         <div class="discord-preview-container">
-            <textarea id="discord-preview" class="discord-preview" rows="8" placeholder="Loading..."></textarea>
+            <textarea id="discord-preview" class="discord-preview" rows="8" placeholder="Loading..."
+                      aria-labelledby="discord-export-title" aria-describedby="discord-export-hint"></textarea>
         </div>
         <button class="btn btn-secondary" id="copy-discord-btn" onclick="copyDiscordFormat()">
             Copy to Clipboard

@@ -56,7 +56,7 @@ async def admin_stats(
     for i in range(30):
         d = today - timedelta(days=29 - i)
         day_stats = db.query(UsageStats).filter(UsageStats.date == d).all()
-        day_data = {"date": d.strftime("%Y-%m-%d")}
+        day_data: dict[str, str | int] = {"date": d.strftime("%Y-%m-%d")}
         for stat in day_stats:
             day_data[stat.metric] = stat.value
         chart_data.append(day_data)

@@ -441,7 +441,7 @@ async def get_inventory_preview(
     # The same storage data the dropdown and the dashboard sync use, so the
     # preview counts stock exactly as the sync will.
     lookup = await load_storage_locations(user, db)
-    if lookup.unavailable:
+    if lookup.data is None:
         return templates.TemplateResponse(
             request,
             "partials/bundle_inventory_preview.html",

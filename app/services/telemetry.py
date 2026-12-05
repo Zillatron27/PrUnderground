@@ -94,7 +94,7 @@ def get_stats_summary(db: Session) -> dict:
     metrics = db.query(UsageStats.metric).distinct().all()
     metric_names = [m[0] for m in metrics]
 
-    result = {
+    result: dict[str, dict[str, int]] = {
         "today": {},
         "week": {},
         "month": {},

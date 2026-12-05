@@ -126,7 +126,9 @@ async def verify_csrf(request: Request, form_token: Optional[str] = None) -> boo
     if not form_token:
         # Try to get from form data
         form_data = await request.form()
-        form_token = form_data.get(CSRF_FORM_FIELD)
+        form_value = form_data.get(CSRF_FORM_FIELD)
+        # A file upload under the token's name is not a token.
+        form_token = form_value if isinstance(form_value, str) else None
 
     if not form_token:
         logger.warning("CSRF form token missing")

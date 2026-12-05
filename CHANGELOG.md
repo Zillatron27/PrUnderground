@@ -8,6 +8,10 @@
 - **Default sort improvements** — browse page default sort now shows available items first (in stock/low stock above out of stock), most recently updated as tiebreaker within availability groups. Stock status column is now sortable.
 - **Copy-to-clipboard buttons** — copy buttons on listing fields (material, price, location, seller name) for easier contract creation in APEX.
 
+### Fixes
+
+- Copy buttons hidden on listing tables at 450px and below to prevent layout overflow (hotfix).
+
 ### Security
 
 - **Auth bypass fix** — fixed `/auth/check-user` endpoint that allowed session creation without credential proof.
@@ -62,7 +66,7 @@ python scripts/add_theme_columns.py
 
 - **Low stock threshold** — user-defined threshold per listing (default: 10) and bundle (optional).
 - **Discord templates** — user-customizable Discord copy format with variables (`{company_code}`, `{username}`, `{date}`, `{material}`, `{quantity}`, `{price}`, `{location}`, `{profile_url}`).
-- **CX price display** — background sync every 30 minutes via APScheduler. Shows calculated prices for CX-relative listings (e.g., "CX.NC1-5%").
+- **CX price display** *(suggested by @kaij)* — background sync every 30 minutes via APScheduler. Shows calculated prices for CX-relative listings (e.g., "CX.NC1-5%").
 - **Admin dashboard** — usage telemetry + admin stats at `/admin/stats` (requires `ADMIN_USERNAMES` env var).
 
 ### Fixes
@@ -122,3 +126,75 @@ python scripts/migrate_bundle_stock_mode.py
 - Container max-width enforcement at desktop breakpoint.
 - ProxyHeadersMiddleware for X-Forwarded-Proto behind Cloudflare.
 - Automatic cache-busting via file mtime query strings.
+
+---
+
+## 1.0.2 — Bundles, CX Absolute Offset, Multi-Column Sort (2026-01-26)
+
+### Features
+
+- **CX absolute offset** *(suggested by @Appletree23)* — CX offset can be a fixed amount (e.g. `CX.NC1-50`) as well as a percentage (`CX.NC1-10%`). Toggle between Percentage and Absolute when creating or editing a listing.
+- **Bundles** *(suggested by @survivorbob)* — sell multiple materials together at one price. Browsed separately from individual listings; shown on the dashboard and public profile. Full JSON export/import support.
+- **Multi-column sorting** *(suggested by @jcheung)* — click column headers on the browse table to build multi-level sorts. Sort chips show the current state; sort order is preserved in the URL.
+
+### Improvements
+
+- Materials and planets cached locally from FIO.
+- Location autocomplete on the listing form; materials dropdown shows ticker + name.
+- CX Relative tooltip explains Ask-price pricing.
+- Zebra striping on all tables.
+- Clearer form labels: "Inventory" and "Pickup Location".
+
+---
+
+## 1.0.1 — JSON Import/Export & FIO Sync (2026-01-25)
+
+### Features
+
+- **JSON import/export** — export listings as JSON for backup and import them again. Versioned schema.
+- **FIO sync architecture** — FIO data synced to the local database in the background. Staleness indicator when data is more than 24h old; FIO API failures handled without losing existing data.
+
+### Improvements
+
+- Discord export groups listings by location.
+- Stock status badges on the browse page.
+- Added favicon.
+
+### Fixes
+
+- `available_quantity` no longer cleared when a storage is not found (stale data preserved).
+
+---
+
+## 1.0.0 — Launch (2026-01-24)
+
+### Security
+
+- Signed session cookies (30-day expiry).
+- Rate limiting (auth: 10/min, FIO refresh: 5/min).
+- CSRF protection on all forms.
+- Audit logging (login, logout, listing CRUD, FIO refresh).
+
+### Features
+
+- **Stock status indicators** — colour-coded quantities on the dashboard, LOW STOCK and OUT OF STOCK badges. Public profile shows status without revealing inventory numbers.
+- **FIO caching** — 10-minute TTL cache for FIO API data, with a manual "Refresh FIO Data" button.
+- **APEX-inspired UI** — dark industrial theme, HTMX loading states.
+- **Mobile responsive layout** for 768px and below.
+- About page; version shown in footer.
+
+### Improvements
+
+- Two-step login flow and account settings page.
+- Optional expiry dates for Special listings.
+- Material autocomplete on the browse page.
+- Notes column with truncation and hover tooltip.
+
+---
+
+## 0.x — Pre-release (2026-01-23)
+
+- FIO authentication, listings CRUD, public profiles, browse with filters.
+- Live inventory from FIO `/storage`, with storage selection and reserve quantity.
+- CX stations grouped first in location dropdowns.
+- Company code and name fetched on login.

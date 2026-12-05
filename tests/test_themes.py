@@ -216,3 +216,34 @@ def test_danger_hover_is_darker_than_the_fill_and_keeps_the_error_hue(preset) ->
     error = [int(tokens.color_error[i : i + 2], 16) for i in (1, 3, 5)]
     fill = [int(tokens.danger_fill[i : i + 2], 16) for i in (1, 3, 5)]
     assert error.index(max(error)) == fill.index(max(fill))
+
+
+# Each badge: (text token, the colour its tint and border are drawn in).
+BADGES = [
+    ("badge_text_ok", "status_ok"),
+    ("badge_text_low", "status_low"),
+    ("badge_text_out", "status_out"),
+    ("badge_text_mto", "status_mto"),
+    ("badge_text_unlimited", "status_unlimited"),
+    ("badge_text_info", "color_info"),
+    ("badge_text_special", "listing_special"),
+]
+
+
+def _over(background: str, colour: str, alpha: float) -> str:
+    """`colour` at `alpha` composited over `background`, as color-mix(... transparent) paints it."""
+    channels = [
+        round(alpha * int(colour[i : i + 2], 16) + (1 - alpha) * int(background[i : i + 2], 16))
+        for i in (1, 3, 5)
+    ]
+    return "#" + "".join(f"{c:02x}" for c in channels)
+
+
+@pytest.mark.parametrize("preset", PRESETS, ids=lambda preset: preset.id)
+@pytest.mark.parametrize("text, colour", BADGES, ids=lambda pair: str(pair))
+def test_badge_text_reads_on_its_tint_over_every_row(preset, text: str, colour: str) -> None:
+    tokens = preset.tokens
+    for row in ("bg_secondary", "bg_tertiary", "bg_highlight"):
+        tint = _over(getattr(tokens, row), getattr(tokens, colour), 0.15)
+        ratio = _contrast(getattr(tokens, text), tint)
+        assert ratio >= AA_TEXT, f"{preset.id}: {text} on {colour} tint over {row} is {ratio:.2f}:1"

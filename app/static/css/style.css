@@ -553,6 +553,8 @@ table tbody tr:hover {
 
 /* ========================================
    Badges
+   Text uses the badge-text tokens, lifted to read on the badge's own tint
+   (themes.py rule_tokens); the tint and border keep the badge colour.
    ======================================== */
 .badge {
     display: inline-block;
@@ -565,19 +567,19 @@ table tbody tr:hover {
 
 .badge-standing {
     background: color-mix(in srgb, var(--color-info) 15%, transparent);
-    color: var(--color-info);
+    color: var(--badge-text-info);
     border: 1px solid color-mix(in srgb, var(--color-info) 30%, transparent);
 }
 
 .badge-special {
     background: color-mix(in srgb, var(--listing-special) 15%, transparent);
-    color: var(--listing-special);
+    color: var(--badge-text-special);
     border: 1px solid color-mix(in srgb, var(--listing-special) 30%, transparent);
 }
 
 .badge-expired {
     background: color-mix(in srgb, var(--status-out) 15%, transparent);
-    color: var(--status-out);
+    color: var(--badge-text-out);
     border: 1px solid color-mix(in srgb, var(--status-out) 30%, transparent);
 }
 
@@ -3193,7 +3195,8 @@ html.force-desktop .nav-links {
    Status Badges and Dots (Feature 1)
    ======================================== */
 
-/* Status badge - full text for wide view */
+/* Status badge - full text for wide view. Text uses the badge-text tokens,
+   lifted to read on the badge's own tint (themes.py rule_tokens). */
 .status-badge {
     display: inline-block;
     padding: 2px 6px;
@@ -3206,31 +3209,31 @@ html.force-desktop .nav-links {
 
 .status-badge.instock {
     background: color-mix(in srgb, var(--status-ok) 15%, transparent);
-    color: var(--status-ok);
+    color: var(--badge-text-ok);
     border: 1px solid color-mix(in srgb, var(--status-ok) 30%, transparent);
 }
 
 .status-badge.low {
     background: color-mix(in srgb, var(--status-low) 15%, transparent);
-    color: var(--status-low);
+    color: var(--badge-text-low);
     border: 1px solid color-mix(in srgb, var(--status-low) 30%, transparent);
 }
 
 .status-badge.out {
     background: color-mix(in srgb, var(--status-out) 15%, transparent);
-    color: var(--status-out);
+    color: var(--badge-text-out);
     border: 1px solid color-mix(in srgb, var(--status-out) 30%, transparent);
 }
 
 .status-badge.mto {
     background: color-mix(in srgb, var(--status-mto) 15%, transparent);
-    color: var(--status-mto);
+    color: var(--badge-text-mto);
     border: 1px solid color-mix(in srgb, var(--status-mto) 30%, transparent);
 }
 
 .status-badge.unlimited {
     background: color-mix(in srgb, var(--status-unlimited) 15%, transparent);
-    color: var(--status-unlimited);
+    color: var(--badge-text-unlimited);
     border: 1px solid color-mix(in srgb, var(--status-unlimited) 30%, transparent);
     font-size: var(--text-lg);
 }

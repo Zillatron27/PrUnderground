@@ -62,6 +62,14 @@ class ThemeTokens:
     # Set by rule from the colours above, in every preset (see rule_tokens)
     danger_fill: str  # destructive button (Delete, Remove, Log out)
     danger_fill_hover: str
+    # Badge text: each badge colour lifted to read on its own tinted fill
+    badge_text_ok: str
+    badge_text_low: str
+    badge_text_out: str  # also the Expired badge
+    badge_text_mto: str
+    badge_text_unlimited: str
+    badge_text_info: str  # Standing badge
+    badge_text_special: str
 
 
 @dataclass(frozen=True)
@@ -208,6 +216,24 @@ def adjust_until_contrast(colour: str, towards: str, against: list[str], minimum
 DANGER_HOVER_STEP = 0.15
 
 
+# Badge text token: the colour its badge is drawn in.
+BADGE_TEXT_FROM: dict[str, str] = {
+    "badge_text_ok": "status_ok",
+    "badge_text_low": "status_low",
+    "badge_text_out": "status_out",
+    "badge_text_mto": "status_mto",
+    "badge_text_unlimited": "status_unlimited",
+    "badge_text_info": "color_info",
+    "badge_text_special": "listing_special",
+}
+
+# A badge's fill: its colour at 15% over the row (style.css, .status-badge
+# and .badge-*). Rows are bg-secondary (sections), bg-tertiary (even rows)
+# and bg-highlight (row under the pointer).
+BADGE_TINT = 0.15
+BADGE_ROWS = ("bg_secondary", "bg_tertiary", "bg_highlight")
+
+
 def rule_tokens(values: dict[str, str]) -> dict[str, str]:
     """
     Tokens set by rule from a preset's other colours, the same rule in every
@@ -217,14 +243,27 @@ def rule_tokens(values: dict[str, str]) -> dict[str, str]:
     which makes it too light to carry light text (PrUn: 2.9:1). The fill is
     the error colour darkened towards bg-primary by the least amount that
     lets text-primary read on it at 4.5:1.
+
+    badge_text_*: a badge is its colour as text on a 15% tint of the same
+    colour, which is lighter than the row behind it, so the colour that reads
+    on the row may not read on the badge (PrUn out of stock: 3.3:1). The
+    text is the badge colour lifted towards white (as APXM's
+    criticalBadgeText does) by the least amount that reads at 4.5:1 on the
+    tint over every row background a badge sits on. The tint and border keep
+    the badge colour itself.
     """
     danger_fill = adjust_until_contrast(
         values["color_error"], values["bg_primary"], [values["text_primary"]], WCAG_AA_TEXT
     )
-    return {
+    tokens = {
         "danger_fill": danger_fill,
         "danger_fill_hover": interpolate(danger_fill, values["bg_primary"], DANGER_HOVER_STEP),
     }
+    for badge_token, colour_token in BADGE_TEXT_FROM.items():
+        colour = values[colour_token]
+        tints = [interpolate(row, colour, BADGE_TINT) for row in (values[name] for name in BADGE_ROWS)]
+        tokens[badge_token] = adjust_until_contrast(colour, "#ffffff", tints, WCAG_AA_TEXT)
+    return tokens
 
 
 PRUN = ThemeTokens(**PRUN_COLOURS, **rule_tokens(PRUN_COLOURS))

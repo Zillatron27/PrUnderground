@@ -10,6 +10,7 @@ import logging
 import secrets
 from typing import Optional
 from fastapi import Request, HTTPException
+from fastapi.responses import Response
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 
 from .secret_config import require_secret
@@ -94,7 +95,7 @@ def get_csrf_token(request: Request) -> str:
     return generate_csrf_token()
 
 
-def set_csrf_cookie(response, token: str, request: Request):
+def set_csrf_cookie(response: Response, token: str, request: Request) -> None:
     """Set the CSRF token cookie on a response."""
     settings = get_cookie_settings(request)
     response.set_cookie(
@@ -126,7 +127,9 @@ async def verify_csrf(request: Request, form_token: Optional[str] = None) -> boo
     if not form_token:
         # Try to get from form data
         form_data = await request.form()
-        form_token = form_data.get(CSRF_FORM_FIELD)
+        form_value = form_data.get(CSRF_FORM_FIELD)
+        # A file upload under the token's name is not a token.
+        form_token = form_value if isinstance(form_value, str) else None
 
     if not form_token:
         logger.warning("CSRF form token missing")

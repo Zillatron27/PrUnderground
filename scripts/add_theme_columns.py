@@ -26,7 +26,7 @@ def check_column_exists(table_name: str, column_name: str) -> bool:
     return column_name in columns
 
 
-def main():
+def main() -> None:
     """Add theme preference columns to users table if they don't exist."""
     added_any = False
 

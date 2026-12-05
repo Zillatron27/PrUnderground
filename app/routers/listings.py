@@ -9,7 +9,7 @@ from sqlalchemy import case
 from ..database import get_db
 from ..models import Bundle, Exchange, User, Listing, PriceType
 from ..services.fio_lookup import load_production_suggestions, load_storage_locations
-from ..services.material_sync import get_all_materials_from_db, get_material_categories, get_material_category_map
+from ..services.material_sync import get_all_materials_from_db, get_material_category_map
 from ..services.planet_sync import get_all_locations_from_db
 from ..schemas import ListingImport, validate_form
 from ..utils import (
@@ -17,15 +17,15 @@ from ..utils import (
     LISTING_PRICE_SQL,
     LISTING_STATUS_ORDER,
     clear_fio_quantity_if_relinked,
-    format_price,
 )
-from ..services.fio_sync import get_sync_staleness
 from ..services.cx_sync import get_cx_prices_bulk, get_sync_age_string as get_cx_sync_age
 from ..audit import log_audit, AuditAction
 from ..csrf import verify_csrf
+from ..display_flags import redirect_to
 from ..services.telemetry import increment_stat, Metrics
 from ..template_utils import templates, render_template
-from .auth import get_current_user, require_user
+from .auth import get_current_user, login_required, require_user
+from ..clock import utc_now
 
 router = APIRouter()
 
@@ -72,9 +72,9 @@ async def browse_listings(
     location: Optional[str] = Query(None),
     sort: Optional[str] = Query(None),
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """Browse all listings, optionally filtered. Materials datalist loaded via HTMX."""
-    now = datetime.utcnow()
+    now = utc_now()
     query = db.query(Listing).join(User)
 
     # Filter out expired listings
@@ -178,11 +178,12 @@ async def get_materials_datalist(
     request: Request,
     category: Optional[str] = Query(None),
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """HTMX endpoint: Get all materials for datalist from database."""
     all_materials = get_all_materials_from_db(db, category=category)
 
     return templates.TemplateResponse(
+        request,
         "partials/materials_datalist.html",
         {"request": request, "all_materials": all_materials},
     )
@@ -192,11 +193,12 @@ async def get_materials_datalist(
 async def get_locations_datalist(
     request: Request,
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """HTMX endpoint: Get all locations for datalist from database."""
     locations = get_all_locations_from_db(db)
 
     return templates.TemplateResponse(
+        request,
         "partials/locations_datalist.html",
         {"request": request, "locations": locations},
     )
@@ -206,7 +208,7 @@ async def get_locations_datalist(
 async def new_listing_form(
     request: Request,
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """Show the new listing form. FIO data loaded via HTMX."""
     user = require_user(request, db)
 
@@ -224,13 +226,14 @@ async def new_listing_form(
 
 
 @router.get("/api/suggestions", response_class=HTMLResponse)
-async def get_suggestions_datalist(request: Request, db: Session = Depends(get_db)):
+async def get_suggestions_datalist(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
     """HTMX endpoint: Get production suggestions for material picker (cached)."""
     user = require_user(request, db)
     # A datalist has nowhere to show a note, so a stale copy is simply used.
     lookup = await load_production_suggestions(user)
 
     return templates.TemplateResponse(
+        request,
         "partials/suggestions_datalist.html",
         {"request": request, "suggestions": lookup.data or []},
     )
@@ -257,6 +260,7 @@ async def render_storages_select(
         saved_storage = {"id": selected, "name": stored_storage_name(db, user, selected)}
 
     return templates.TemplateResponse(
+        request,
         "partials/storages_select.html",
         {
             "request": request,
@@ -289,7 +293,7 @@ async def get_storages_select(
     request: Request,
     db: Session = Depends(get_db),
     selected: Optional[str] = Query(None),
-):
+) -> HTMLResponse:
     """HTMX endpoint: Get storage locations for dropdown (cached)."""
     user = require_user(request, db)
     return await render_storages_select(request, user, db, selected)
@@ -376,12 +380,12 @@ async def create_listing(
     expires_at: Optional[str] = Form(None),
     csrf_token: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-):
+) -> RedirectResponse:
     """Create a new listing."""
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
     if not user:
-        return RedirectResponse(url="/auth/login", status_code=303)
+        raise login_required(request)
 
     record = validated_listing_form(
         material_ticker=material_ticker,
@@ -416,7 +420,7 @@ async def create_listing(
     )
     increment_stat(db, Metrics.LISTINGS_CREATED)
 
-    return RedirectResponse(url="/dashboard", status_code=303)
+    return redirect_to(request, "/dashboard")
 
 
 @router.get("/{listing_id}/edit", response_class=HTMLResponse)
@@ -424,7 +428,7 @@ async def edit_listing_form(
     request: Request,
     listing_id: int,
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """Show the edit form for a listing. FIO data loaded via HTMX."""
     user = require_user(request, db)
     listing = db.query(Listing).filter(Listing.id == listing_id).first()
@@ -468,13 +472,13 @@ async def update_listing(
     expires_at: Optional[str] = Form(None),
     csrf_token: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-):
+) -> RedirectResponse:
     """Update an existing listing."""
     await verify_csrf(request, csrf_token)
 
     user = get_current_user(request, db)
     if not user:
-        return RedirectResponse(url="/auth/login", status_code=303)
+        raise login_required(request)
     listing = db.query(Listing).filter(Listing.id == listing_id).first()
 
     if not listing:
@@ -515,7 +519,7 @@ async def update_listing(
         details={"material": record.material_ticker},
     )
 
-    return RedirectResponse(url="/dashboard", status_code=303)
+    return redirect_to(request, "/dashboard")
 
 
 @router.post("/{listing_id}/delete")
@@ -524,7 +528,7 @@ async def delete_listing(
     listing_id: int,
     csrf_token: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-):
+) -> RedirectResponse:
     """Delete a listing."""
     await verify_csrf(request, csrf_token)
     user = require_user(request, db)
@@ -551,4 +555,4 @@ async def delete_listing(
         details={"material": material},
     )
 
-    return RedirectResponse(url="/dashboard", status_code=303)
+    return redirect_to(request, "/dashboard")

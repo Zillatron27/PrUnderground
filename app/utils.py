@@ -1,11 +1,11 @@
 """Shared utility functions."""
 
-from datetime import datetime
 from typing import Iterable, Optional
 
 from sqlalchemy import and_, case, func
 
 from .models import Bundle, BundleStockMode, Exchange, Listing, PriceType
+from .clock import utc_now
 
 
 def clean_str(val: Optional[str]) -> Optional[str]:
@@ -15,7 +15,7 @@ def clean_str(val: Optional[str]) -> Optional[str]:
     return val.strip()
 
 
-def format_price(listing, cx_prices: dict = None) -> str:
+def format_price(listing: Listing, cx_prices: Optional[dict] = None) -> str:
     """
     Format a listing's price for display.
 
@@ -238,5 +238,5 @@ def is_sync_stale(item: Listing | Bundle, hours: int = 24) -> bool:
         return False
     if item.stock_synced_at is None:
         return True
-    age = datetime.utcnow() - item.stock_synced_at
+    age = utc_now() - item.stock_synced_at
     return age.total_seconds() > (hours * 3600)

@@ -1,10 +1,11 @@
 """Bundles router - CRUD operations for multi-item bundles."""
 
+import json
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request, Form, Query
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
-from typing import Any, Optional, List
+from typing import Any, Optional
 
 from ..database import get_db
 from ..models import User, Bundle, BundleItem, BundleStockMode
@@ -12,12 +13,14 @@ from ..schemas import VALID_CURRENCIES, BundleImport, validate_form
 from ..utils import clear_fio_quantity_if_relinked, merge_bundle_item_quantities
 from ..audit import log_audit, AuditAction
 from ..csrf import verify_csrf
+from ..display_flags import redirect_to
 from ..services.telemetry import increment_stat, Metrics
 from ..template_utils import templates, render_template
 from ..services.planet_sync import get_all_locations_from_db
 from ..services.fio_lookup import load_storage_locations
-from .auth import get_current_user, require_user
+from .auth import get_current_user, login_required, require_user
 from .listings import render_storages_select
+from ..clock import utc_now
 
 router = APIRouter()
 
@@ -27,9 +30,9 @@ async def browse_bundles(
     request: Request,
     location: Optional[str] = Query(None),
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """Browse all bundles, optionally filtered by location."""
-    now = datetime.utcnow()
+    now = utc_now()
     query = db.query(Bundle).join(User)
 
     # Filter out expired bundles
@@ -72,7 +75,7 @@ async def get_bundle_detail(
     request: Request,
     bundle_id: int,
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """HTMX endpoint: Get bundle detail modal content."""
     bundle = db.query(Bundle).filter(Bundle.id == bundle_id).first()
 
@@ -80,6 +83,7 @@ async def get_bundle_detail(
         raise HTTPException(status_code=404, detail="Bundle not found")
 
     return templates.TemplateResponse(
+        request,
         "partials/bundle_modal.html",
         {"request": request, "bundle": bundle},
     )
@@ -89,7 +93,7 @@ async def get_bundle_detail(
 async def new_bundle_form(
     request: Request,
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """Show the new bundle form."""
     user = require_user(request, db)
 
@@ -114,11 +118,12 @@ async def get_item_row(
     request: Request,
     index: int = Query(...),
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """HTMX endpoint: Get a new item row for dynamic form."""
     require_user(request, db)
 
     return templates.TemplateResponse(
+        request,
         "partials/bundle_item_row.html",
         {
             "request": request,
@@ -132,11 +137,12 @@ async def get_item_row(
 async def get_locations_datalist(
     request: Request,
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """HTMX endpoint: Get all locations for datalist from database."""
     locations = get_all_locations_from_db(db)
 
     return templates.TemplateResponse(
+        request,
         "partials/locations_datalist.html",
         {"request": request, "locations": locations},
     )
@@ -147,7 +153,7 @@ async def get_storages_select(
     request: Request,
     db: Session = Depends(get_db),
     selected: Optional[str] = Query(None),
-):
+) -> HTMLResponse:
     """HTMX endpoint: Get storage locations for dropdown (cached)."""
     user = require_user(request, db)
     return await render_storages_select(request, user, db, selected)
@@ -262,12 +268,12 @@ async def create_bundle(
     low_stock_threshold: Optional[int] = Form(None),
     csrf_token: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-):
+) -> RedirectResponse:
     """Create a new bundle with items."""
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
     if not user:
-        return RedirectResponse(url="/auth/login", status_code=303)
+        raise login_required(request)
 
     record = validated_bundle_form(
         form_items=await submitted_items(request),
@@ -304,7 +310,7 @@ async def create_bundle(
     )
     increment_stat(db, Metrics.BUNDLES_CREATED)
 
-    return RedirectResponse(url="/dashboard", status_code=303)
+    return redirect_to(request, "/dashboard")
 
 
 @router.get("/{bundle_id}/edit", response_class=HTMLResponse)
@@ -312,7 +318,7 @@ async def edit_bundle_form(
     request: Request,
     bundle_id: int,
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """Show the edit form for a bundle."""
     user = require_user(request, db)
     bundle = db.query(Bundle).filter(Bundle.id == bundle_id).first()
@@ -359,12 +365,12 @@ async def update_bundle(
     low_stock_threshold: Optional[int] = Form(None),
     csrf_token: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-):
+) -> RedirectResponse:
     """Update an existing bundle."""
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
     if not user:
-        return RedirectResponse(url="/auth/login", status_code=303)
+        raise login_required(request)
 
     bundle = db.query(Bundle).filter(Bundle.id == bundle_id).first()
     if not bundle:
@@ -409,7 +415,37 @@ async def update_bundle(
         details={"name": bundle.name, "item_count": len(record.items)},
     )
 
-    return RedirectResponse(url="/dashboard", status_code=303)
+    return redirect_to(request, "/dashboard")
+
+
+def preview_item_rows(items_json: str) -> Optional[list[tuple[str, int]]]:
+    """
+    The (ticker, quantity) rows the bundle form sent for a preview.
+
+    The form sends a JSON list of {"ticker": ..., "qty": ...} objects; a
+    missing qty means 1, as on the form. Returns None when the list cannot be
+    read: not JSON, not a list, an entry that is not an object, a ticker that
+    is not text or a quantity that is not a whole number. The query string is
+    client-controlled, so none of that may reach the stock arithmetic.
+    """
+    try:
+        entries = json.loads(items_json)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(entries, list):
+        return None
+
+    rows = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            return None
+        ticker = entry.get("ticker", "")
+        quantity = entry.get("qty", 1)
+        # bool is a subclass of int, but true is not a quantity.
+        if not isinstance(ticker, str) or isinstance(quantity, bool) or not isinstance(quantity, int):
+            return None
+        rows.append((ticker.upper(), quantity))
+    return rows
 
 
 @router.get("/api/inventory-preview", response_class=HTMLResponse)
@@ -418,26 +454,26 @@ async def get_inventory_preview(
     storage_id: str = Query(...),
     items: str = Query(...),
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """HTMX endpoint: Get inventory preview for bundle items."""
-    import json
-
     user = require_user(request, db)
 
-    # Parse items JSON
-    try:
-        item_list = json.loads(items)
-    except json.JSONDecodeError:
-        return HTMLResponse("<p class='help-text error-text'>Invalid items format</p>")
-
-    if not item_list:
+    item_rows = preview_item_rows(items)
+    if item_rows is None:
+        return templates.TemplateResponse(
+            request,
+            "partials/bundle_inventory_preview.html",
+            {"request": request, "items_unreadable": True},
+        )
+    if not item_rows:
         return HTMLResponse("")
 
     # The same storage data the dropdown and the dashboard sync use, so the
     # preview counts stock exactly as the sync will.
     lookup = await load_storage_locations(user, db)
-    if lookup.unavailable:
+    if lookup.data is None:
         return templates.TemplateResponse(
+            request,
             "partials/bundle_inventory_preview.html",
             {"request": request, "fio_unavailable": True},
         )
@@ -448,9 +484,7 @@ async def get_inventory_preview(
             break
 
     # Rows of the same ticker are merged, as saving the bundle will merge them.
-    required_per_ticker = merge_bundle_item_quantities(
-        (item.get("ticker", "").upper(), item.get("qty", 1)) for item in item_list
-    )
+    required_per_ticker = merge_bundle_item_quantities(item_rows)
 
     # Calculate availability for each item
     preview_data = []
@@ -475,6 +509,7 @@ async def get_inventory_preview(
         item["is_limiting"] = len(preview_data) > 1 and item["can_make"] == min_can_make
 
     return templates.TemplateResponse(
+        request,
         "partials/bundle_inventory_preview.html",
         {
             "request": request,
@@ -491,7 +526,7 @@ async def delete_bundle(
     bundle_id: int,
     csrf_token: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-):
+) -> RedirectResponse:
     """Delete a bundle."""
     await verify_csrf(request, csrf_token)
     user = require_user(request, db)
@@ -518,4 +553,4 @@ async def delete_bundle(
         details={"name": bundle_name},
     )
 
-    return RedirectResponse(url="/dashboard", status_code=303)
+    return redirect_to(request, "/dashboard")

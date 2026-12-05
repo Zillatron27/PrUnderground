@@ -10,13 +10,14 @@ Materials rarely change in PrUn, so we only sync if:
 
 import logging
 import re
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
 from ..models import Material
 from ..fio_client import FIOClient
+from ..clock import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +49,7 @@ def is_material_sync_needed(db: Session, ttl_days: int = MATERIAL_TTL_DAYS) -> b
     if most_recent is None:
         return True
 
-    age = datetime.utcnow() - most_recent
+    age = utc_now() - most_recent
     return age > timedelta(days=ttl_days)
 
 
@@ -81,7 +82,7 @@ async def sync_materials(db: Session, force: bool = False) -> tuple[int, int]:
 
     inserted = 0
     updated = 0
-    now = datetime.utcnow()
+    now = utc_now()
 
     for raw in raw_materials:
         ticker = raw.get("Ticker")
@@ -148,18 +149,6 @@ def get_all_materials_from_db(db: Session, category: Optional[str] = None) -> li
         }
         for m in materials
     ]
-
-
-def get_material_categories(db: Session) -> list[str]:
-    """Get list of unique category names from materials table."""
-    categories = (
-        db.query(Material.category_name)
-        .filter(Material.category_name.isnot(None))
-        .distinct()
-        .order_by(Material.category_name)
-        .all()
-    )
-    return [c[0] for c in categories]
 
 
 def get_material_category_map(db: Session) -> dict[str, str]:

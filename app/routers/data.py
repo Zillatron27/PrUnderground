@@ -32,7 +32,7 @@ MAX_IMPORT_BYTES = 1024 * 1024
 async def export_backup_endpoint(
     request: Request,
     db: Session = Depends(get_db),
-):
+) -> Response:
     """Export full user backup (profile + listings) as JSON file."""
     user = require_user(request, db)
 
@@ -56,7 +56,7 @@ async def import_data_endpoint(
     mode: str = Form("merge_update"),
     csrf_token: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-):
+) -> JSONResponse:
     """
     Import data from JSON file.
 

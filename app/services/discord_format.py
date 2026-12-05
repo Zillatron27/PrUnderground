@@ -2,11 +2,12 @@
 
 import re
 import time
-from datetime import datetime
 from typing import TYPE_CHECKING
 
+from ..utils import format_price
+
 if TYPE_CHECKING:
-    from ..models import User, Listing
+    from ..models import User
 
 # Default template that matches the original format
 DEFAULT_TEMPLATE = """🚀 **[{company_code}] {username}** - Updated {date}
@@ -14,13 +15,6 @@ DEFAULT_TEMPLATE = """🚀 **[{company_code}] {username}** - Updated {date}
 {listings_by_location}
 
 📋 Full listings: {profile_url}"""
-
-# Template for each location section
-LOCATION_TEMPLATE = """**{location}:**
-{items}"""
-
-# Template for each listing item
-ITEM_TEMPLATE = "• {material}{quantity} @ {price}"
 
 # Variables that users can use in their templates
 ALLOWED_VARS = [
@@ -30,50 +24,6 @@ ALLOWED_VARS = [
     "profile_url",
     "listings_by_location",  # Special: rendered listing groups
 ]
-
-# Variables available per-listing (for advanced templates)
-LISTING_VARS = [
-    "material",
-    "quantity",
-    "price",
-    "location",
-    "notes",
-]
-
-
-def get_variable_help() -> str:
-    """Return help text describing available template variables."""
-    return """Available variables:
-- {company_code} - Your company code (e.g., "ABC")
-- {username} - Your FIO username
-- {date} - Discord relative timestamp (when copied)
-- {profile_url} - Link to your profile page
-- {listings_by_location} - Auto-formatted listings grouped by location
-
-The {listings_by_location} block formats as:
-**Location Name:**
-• MAT × 100 @ 1,500/u
-• RAT × 50 @ CX.NC1-10%
-"""
-
-
-def format_price(listing) -> str:
-    """Format a listing's price for Discord display."""
-    from ..models import PriceType
-
-    if listing.price_type == PriceType.ABSOLUTE:
-        return f"{listing.price_value:,.0f}/u" if listing.price_value else "Contact me"
-    elif listing.price_type == PriceType.CX_RELATIVE:
-        if listing.price_value is None:
-            return "CX price"
-        sign = "+" if listing.price_value >= 0 else ""
-        exchange = f".{listing.price_exchange}" if listing.price_exchange else ""
-        if getattr(listing, 'price_cx_is_absolute', False):
-            return f"CX{exchange}{sign}{listing.price_value:,.0f}"
-        else:
-            return f"CX{exchange}{sign}{listing.price_value:.0f}%"
-    else:
-        return "Contact me"
 
 
 def render_listings_by_location(listings: list, include_emoji: bool = True) -> str:
@@ -179,10 +129,5 @@ def validate_template(template: str) -> tuple[bool, str | None]:
     unknown_vars = [v for v in found_vars if v not in ALLOWED_VARS]
     if unknown_vars:
         return False, f"Unknown variable(s): {', '.join(unknown_vars)}"
-
-    # Check that template includes listings_by_location for practical use
-    if "{listings_by_location}" not in template:
-        # Just a warning, not an error
-        pass
 
     return True, None

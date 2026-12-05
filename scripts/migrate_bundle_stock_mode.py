@@ -33,7 +33,7 @@ def column_exists(table_name: str, column_name: str) -> bool:
     return column_name in columns
 
 
-def main():
+def main() -> None:
     """Add stock mode columns to bundles table if they don't exist."""
     columns_to_add = [
         ("stock_mode", "VARCHAR(20) DEFAULT 'MANUAL' NOT NULL"),

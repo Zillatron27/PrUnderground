@@ -9,13 +9,14 @@ Planets rarely change in PrUn, so we only sync if:
 """
 
 import logging
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
 from ..models import Planet
 from ..fio_client import FIOClient
+from ..clock import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +52,7 @@ def is_planet_sync_needed(db: Session, ttl_days: int = PLANET_TTL_DAYS) -> bool:
     if most_recent is None:
         return True
 
-    age = datetime.utcnow() - most_recent
+    age = utc_now() - most_recent
     return age > timedelta(days=ttl_days)
 
 
@@ -84,7 +85,7 @@ async def sync_planets(db: Session, force: bool = False) -> tuple[int, int]:
 
     inserted = 0
     updated = 0
-    now = datetime.utcnow()
+    now = utc_now()
 
     # Process planets from FIO
     for raw in raw_planets:

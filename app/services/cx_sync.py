@@ -7,31 +7,28 @@ from typing import Optional
 import httpx
 from sqlalchemy.orm import Session
 
+from ..fio_client import FIOClient, FIOError
 from ..models import Exchange
+from ..clock import utc_now
 
 logger = logging.getLogger(__name__)
-
-# FIO API base URL
-FIO_BASE_URL = "https://rest.fnar.net"
 
 
 async def fetch_all_exchange_data() -> list[dict]:
     """
     Fetch all exchange data from FIO (all materials, all exchanges).
 
-    Returns:
-        List of exchange data dicts from FIO API
+    Returns an empty list, after logging why, if FIO cannot be reached or
+    answers with an error; the sync then reports that no data came back.
     """
-    url = f"{FIO_BASE_URL}/exchange/all"
-
-    async with httpx.AsyncClient(timeout=30.0) as client:
-        try:
-            response = await client.get(url)
-            response.raise_for_status()
-            return response.json()
-        except httpx.HTTPError as e:
-            logger.error(f"Failed to fetch exchange data: {e}")
-            return []
+    client = FIOClient()
+    try:
+        return await client.get_exchange_all()
+    except (httpx.HTTPError, FIOError) as e:
+        logger.error(f"Failed to fetch exchange data: {e}")
+        return []
+    finally:
+        await client.close()
 
 
 async def sync_exchange_prices(db: Session) -> tuple[int, int]:
@@ -79,7 +76,7 @@ async def sync_exchange_prices(db: Session) -> tuple[int, int]:
                 existing.price_ask = price_ask
                 existing.price_bid = price_bid
                 existing.price_average = price_average
-                existing.updated_at = datetime.utcnow()
+                existing.updated_at = utc_now()
                 updated += 1
             else:
                 # Insert new record
@@ -101,28 +98,6 @@ async def sync_exchange_prices(db: Session) -> tuple[int, int]:
         db.rollback()
 
     return inserted, updated
-
-
-def get_cx_price(db: Session, ticker: str, exchange_code: str) -> Optional[float]:
-    """
-    Get the CX ask price for a material at a specific exchange.
-
-    Args:
-        db: Database session
-        ticker: Material ticker (e.g., "RAT")
-        exchange_code: Exchange code (e.g., "NC1")
-
-    Returns:
-        The ask price or None if not found
-    """
-    exchange = db.query(Exchange).filter(
-        Exchange.material_ticker == ticker,
-        Exchange.exchange_code == exchange_code
-    ).first()
-
-    if exchange and exchange.price_ask:
-        return exchange.price_ask
-    return None
 
 
 def get_cx_prices_bulk(db: Session) -> dict[tuple[str, str], float]:
@@ -171,7 +146,7 @@ def get_sync_age_string(db: Session) -> str:
     if not last_sync:
         return "never synced"
 
-    age = datetime.utcnow() - last_sync
+    age = utc_now() - last_sync
     seconds = age.total_seconds()
 
     if seconds < 60:
@@ -185,26 +160,3 @@ def get_sync_age_string(db: Session) -> str:
     else:
         days = int(seconds / 86400)
         return f"{days}d ago"
-
-
-def calculate_cx_price(
-    base_price: float,
-    offset: float,
-    is_absolute: bool
-) -> float:
-    """
-    Calculate the actual price from CX base + offset.
-
-    Args:
-        base_price: The CX ask price
-        offset: The offset value (percentage or absolute)
-        is_absolute: True for absolute offset, False for percentage
-
-    Returns:
-        The calculated price
-    """
-    if is_absolute:
-        return base_price + offset
-    else:
-        # Percentage offset
-        return base_price * (1 + offset / 100)

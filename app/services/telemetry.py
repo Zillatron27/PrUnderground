@@ -1,12 +1,12 @@
 """Usage telemetry service for anonymous metrics tracking."""
 
 import logging
-from datetime import date, datetime, timedelta
-from typing import Optional
+from datetime import date, timedelta
 
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
+from ..clock import utc_now
 from ..models import UsageStats
 
 logger = logging.getLogger(__name__)
@@ -24,7 +24,7 @@ def increment_stat(db: Session, metric: str, amount: int = 1) -> None:
         metric: The metric name (e.g., "listings_created", "discord_copies")
         amount: Amount to increment by (default 1)
     """
-    today = date.today()
+    today = utc_now().date()
 
     try:
         # Try to find existing record
@@ -47,43 +47,6 @@ def increment_stat(db: Session, metric: str, amount: int = 1) -> None:
     except Exception as e:
         logger.error(f"Failed to increment stat {metric}: {e}")
         db.rollback()
-
-
-def get_stats_for_period(
-    db: Session,
-    start_date: date,
-    end_date: date,
-    metrics: Optional[list[str]] = None
-) -> dict[str, dict[date, int]]:
-    """
-    Get stats for a date range, grouped by metric.
-
-    Args:
-        db: Database session
-        start_date: Start of period (inclusive)
-        end_date: End of period (inclusive)
-        metrics: Optional list of metric names to filter
-
-    Returns:
-        Dict mapping metric -> (date -> value)
-    """
-    query = db.query(UsageStats).filter(
-        UsageStats.date >= start_date,
-        UsageStats.date <= end_date
-    )
-
-    if metrics:
-        query = query.filter(UsageStats.metric.in_(metrics))
-
-    stats = query.all()
-
-    result: dict[str, dict[date, int]] = {}
-    for stat in stats:
-        if stat.metric not in result:
-            result[stat.metric] = {}
-        result[stat.metric][stat.date] = stat.value
-
-    return result
 
 
 def get_total_for_period(
@@ -123,7 +86,7 @@ def get_stats_summary(db: Session) -> dict:
     - month: dict of metric -> total for last 30 days
     - all_time: dict of metric -> total all time
     """
-    today = date.today()
+    today = utc_now().date()
     week_ago = today - timedelta(days=7)
     month_ago = today - timedelta(days=30)
 
@@ -131,7 +94,7 @@ def get_stats_summary(db: Session) -> dict:
     metrics = db.query(UsageStats.metric).distinct().all()
     metric_names = [m[0] for m in metrics]
 
-    result = {
+    result: dict[str, dict[str, int]] = {
         "today": {},
         "week": {},
         "month": {},

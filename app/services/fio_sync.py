@@ -6,7 +6,6 @@ Views never call FIO directly - they only read from DB.
 """
 
 import logging
-from datetime import datetime
 from sqlalchemy.orm import Session
 
 from ..models import User, Listing, Bundle, BundleStockMode
@@ -15,6 +14,7 @@ from ..fio_client import FIOClient
 from ..encryption import decrypt_api_key, ApiKeyDecryptionError
 from ..utils import complete_bundle_sets, merge_bundle_item_quantities
 from .fio_lookup import fetch_storage_locations
+from ..clock import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +23,7 @@ def is_sync_needed(user: User, ttl_seconds: int = 600) -> bool:
     """Check if FIO sync is needed (never synced or TTL expired)."""
     if not user.fio_last_synced:
         return True
-    age = datetime.utcnow() - user.fio_last_synced
+    age = utc_now() - user.fio_last_synced
     return age.total_seconds() > ttl_seconds
 
 
@@ -70,7 +70,7 @@ async def sync_user_fio_data(user: User, db: Session, force: bool = False) -> bo
         # whose linked storage is missing from FIO's answer keeps its last
         # known available_quantity, and stock_synced_at is set only for items
         # actually refreshed here, so each figure's age stays visible.
-        synced_at = datetime.utcnow()
+        synced_at = utc_now()
 
         # Update this user's listings
         user_listings = db.query(Listing).filter(Listing.user_id == user.id).all()
@@ -121,7 +121,7 @@ def get_sync_staleness(user: User) -> str:
     if not user.fio_last_synced:
         return "never"
 
-    now = datetime.utcnow()
+    now = utc_now()
     delta = now - user.fio_last_synced
     seconds = delta.total_seconds()
 

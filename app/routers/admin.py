@@ -1,22 +1,23 @@
 """Admin router for statistics dashboard and admin-only features."""
 
+import html
 import logging
 import os
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Form
 from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
+from ..clock import utc_now
 from ..database import get_db
 from ..csrf import verify_csrf
 from ..models import User, Listing, Bundle, UsageStats
 from ..admin import is_admin
 from ..services.telemetry import get_stats_summary, Metrics
-from ..template_utils import templates, render_template
+from ..template_utils import render_template
 from .auth import get_current_user
-from ..scheduler import sync_exchange_prices_job
 
 logger = logging.getLogger(__name__)
 
@@ -24,9 +25,9 @@ router = APIRouter()
 
 
 def require_admin(request: Request, db: Session = Depends(get_db)) -> User:
-    """Dependency that requires admin access."""
+    """The logged-in admin; anyone else, logged in or not, gets a 403."""
     user = get_current_user(request, db)
-    if not is_admin(user):
+    if user is None or not is_admin(user):
         raise HTTPException(status_code=403, detail="Admin access required")
     return user
 
@@ -35,7 +36,7 @@ def require_admin(request: Request, db: Session = Depends(get_db)) -> User:
 async def admin_stats(
     request: Request,
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """Admin statistics dashboard."""
     user = require_admin(request, db)
 
@@ -47,18 +48,16 @@ async def admin_stats(
     total_listings = db.query(func.count(Listing.id)).scalar()
     total_bundles = db.query(func.count(Bundle.id)).scalar()
 
-    # Get active users (logged in within last 30 days)
-    thirty_days_ago = date.today() - timedelta(days=30)
     # We track active users via the ACTIVE_USERS_DAILY metric
     active_users_month = stats["month"].get(Metrics.ACTIVE_USERS_DAILY, 0)
 
     # Get recent daily stats for chart data
-    today = date.today()
+    today = utc_now().date()
     chart_data = []
     for i in range(30):
         d = today - timedelta(days=29 - i)
         day_stats = db.query(UsageStats).filter(UsageStats.date == d).all()
-        day_data = {"date": d.strftime("%Y-%m-%d")}
+        day_data: dict[str, str | int] = {"date": d.strftime("%Y-%m-%d")}
         for stat in day_stats:
             day_data[stat.metric] = stat.value
         chart_data.append(day_data)
@@ -86,7 +85,7 @@ async def force_cx_sync(
     request: Request,
     csrf_token: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-):
+) -> str:
     """Force an immediate CX price sync."""
     await verify_csrf(request, csrf_token)
     user = require_admin(request, db)
@@ -103,7 +102,7 @@ async def force_cx_sync(
         return f'<span class="success-message">CX sync complete: {inserted} inserted, {updated} updated</span>'
     except Exception as e:
         logger.error(f"Manual CX sync failed: {e}")
-        return f'<span class="error-message">CX sync failed: {e}</span>'
+        return f'<span class="error-message">CX sync failed: {html.escape(str(e))}</span>'
     finally:
         sync_db.close()
 
@@ -113,7 +112,7 @@ async def restart_container(
     request: Request,
     csrf_token: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-):
+) -> str:
     """Restart the container by exiting cleanly."""
     await verify_csrf(request, csrf_token)
     user = require_admin(request, db)
@@ -123,7 +122,7 @@ async def restart_container(
     # Return response first, then exit
     import asyncio
 
-    async def delayed_exit():
+    async def delayed_exit() -> None:
         await asyncio.sleep(0.5)
         logger.info("Exiting process for restart...")
         os._exit(0)

@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.clock import utc_now
 from app.models import Bundle, BundleStockMode, Listing, User
 
 from .conftest import REPO_ROOT, FakeFIOState, add_bundle, add_listing, fio_storage, log_in_as, make_user
@@ -66,7 +67,7 @@ def test_sync_advances_age_when_storage_is_present(
         storage_id="base-1", available_quantity=0, stock_synced_at=LONG_AGO,
     )
     log_in_as(client, user)
-    before = datetime.utcnow()
+    before = utc_now()
 
     sync_dashboard(client)
 
@@ -82,7 +83,7 @@ def test_sync_advances_age_when_storage_is_present(
 def test_browse_marks_figure_stale_by_item_not_by_owner(client: TestClient, db: Session) -> None:
     # The owner synced a minute ago, but this item's figure is from long ago.
     user = make_user(db, "alice")
-    user.fio_last_synced = datetime.utcnow() - timedelta(minutes=1)
+    user.fio_last_synced = utc_now() - timedelta(minutes=1)
     db.commit()
     add_listing(db, user, storage_id="base-1", available_quantity=42, stock_synced_at=LONG_AGO)
 
@@ -93,7 +94,7 @@ def test_browse_does_not_mark_fresh_figure_stale(client: TestClient, db: Session
     user = make_user(db, "alice")
     add_listing(
         db, user, storage_id="base-1", available_quantity=42,
-        stock_synced_at=datetime.utcnow() - timedelta(hours=1),
+        stock_synced_at=utc_now() - timedelta(hours=1),
     )
 
     assert STALE_TITLE not in client.get("/listings/").text

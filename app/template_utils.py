@@ -4,9 +4,11 @@ import os
 from pathlib import Path
 
 from fastapi import Request
+from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from .csrf import get_csrf_token, set_csrf_cookie, CSRF_FORM_FIELD
+from .display_flags import carried_display_flags, with_display_flags
 from .utils import format_price, get_stock_status, get_bundle_stock_status, is_sync_stale, calculate_cx_actual_price
 from .services.fio_sync import get_sync_staleness
 from .services.cx_sync import get_sync_age_string as get_cx_sync_age
@@ -31,57 +33,28 @@ def condense_number(value: float | int | None) -> str:
     """
     Condense large numbers for narrow displays.
     1500000 → 1.5m, 250000 → 250k, 1500 → 1.5k, 150 → 150
+
+    The unit is chosen on the value as it will be shown, to one decimal, so
+    a number that rounds up into the next unit is shown in that unit:
+    999,999 is 1.0m, not 1000.0k.
     """
     if value is None:
         return "—"
 
     value = float(value)
 
-    if value >= 1_000_000:
-        condensed = value / 1_000_000
-        # Show 1 decimal if needed, otherwise whole number
-        if condensed == int(condensed):
-            return f"{int(condensed)}m"
-        return f"{condensed:.1f}m".rstrip('0').rstrip('.')  + "m" if condensed != int(condensed) else f"{int(condensed)}m"
-    elif value >= 1_000:
-        condensed = value / 1_000
-        if condensed == int(condensed):
-            return f"{int(condensed)}k"
-        return f"{condensed:.1f}k".rstrip('0').rstrip('.') + "k" if condensed != int(condensed) else f"{int(condensed)}k"
-    else:
-        if value == int(value):
-            return str(int(value))
-        return f"{value:.1f}"
+    if round(value / 1_000, 1) >= 1_000:
+        return _with_suffix(value / 1_000_000, "m")
+    if round(value, 1) >= 1_000:
+        return _with_suffix(value / 1_000, "k")
+    return _with_suffix(value, "")
 
 
-def _condense_number_clean(value: float | int | None) -> str:
-    """
-    Condense large numbers for narrow displays.
-    1500000 → 1.5m, 250000 → 250k, 1500 → 1.5k, 150 → 150
-    """
-    if value is None:
-        return "—"
-
-    value = float(value)
-
-    if value >= 1_000_000:
-        condensed = value / 1_000_000
-        if condensed == int(condensed):
-            return f"{int(condensed)}m"
-        return f"{condensed:.1f}m"
-    elif value >= 1_000:
-        condensed = value / 1_000
-        if condensed == int(condensed):
-            return f"{int(condensed)}k"
-        return f"{condensed:.1f}k"
-    else:
-        if value == int(value):
-            return str(int(value))
-        return f"{value:.1f}"
-
-
-# Replace the buggy version with the clean one
-condense_number = _condense_number_clean
+def _with_suffix(condensed: float, suffix: str) -> str:
+    """A whole number as is, anything else to one decimal, then the unit suffix."""
+    if condensed == int(condensed):
+        return f"{int(condensed)}{suffix}"
+    return f"{condensed:.1f}{suffix}"
 
 
 # CX station abbreviations (only 5 CX stations exist)
@@ -104,16 +77,17 @@ def abbreviate_location(location: str | None) -> str:
 
 def get_display_context(request: Request) -> dict:
     """
-    Parse URL parameters to determine display mode.
+    Determine the display mode from the display flags this request carries.
     Returns dict with display_classes and chrome_visible for templates.
 
-    URL parameters:
+    The flags come from the page URL (see carried_display_flags, which also
+    covers a page rendered in answer to a form POST):
     - ?embed=1 → force-narrow + no-chrome (full embed mode)
     - ?embed=0 → force-desktop + chrome visible
     - ?narrow=1 → force-narrow only
     - ?chrome=0 → no-chrome only
     """
-    params = request.query_params
+    params = carried_display_flags(request)
 
     classes = []
     chrome_visible = True
@@ -158,7 +132,7 @@ templates.env.globals["abbreviate_location"] = abbreviate_location
 templates.env.globals["static_version"] = get_static_version
 
 
-def render_template(request: Request, template_name: str, context: dict, status_code: int = 200):
+def render_template(request: Request, template_name: str, context: dict, status_code: int = 200) -> HTMLResponse:
     """Render a template with CSRF token and display context automatically added."""
     csrf_token = get_csrf_token(request)
     context["csrf_token"] = csrf_token
@@ -167,7 +141,10 @@ def render_template(request: Request, template_name: str, context: dict, status_
     display_ctx = get_display_context(request)
     context["display_classes"] = display_ctx["display_classes"]
     context["chrome_visible"] = display_ctx["chrome_visible"]
+    # A page rendered in answer to a POST sits at the form's fixed URL, so its
+    # own forms must carry the flags in their action to keep them.
+    context["display_query"] = with_display_flags(request, "")
 
-    response = templates.TemplateResponse(template_name, context, status_code=status_code)
+    response = templates.TemplateResponse(request, template_name, context, status_code=status_code)
     set_csrf_cookie(response, csrf_token, request)
     return response

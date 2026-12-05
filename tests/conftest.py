@@ -75,6 +75,11 @@ class FakeFIOState:
         # When set, every user data endpoint raises this, as an unreachable
         # or failing FIO would.
         self.data_error: Exception | None = None
+        # The public game data endpoints: what they return, or what they raise.
+        self.materials: list[dict[str, Any]] = []
+        self.planets: list[dict[str, Any]] = []
+        self.materials_error: Exception | None = None
+        self.planets_error: Exception | None = None
 
     def register_key(self, api_key: str, owner: str) -> None:
         self.key_owners[api_key] = owner
@@ -121,6 +126,18 @@ class FakeFIOClient:
 
     async def get_user_production(self, username: str) -> list[dict[str, Any]]:
         return self._user_data("get_user_production", username, self._state.production)
+
+    async def get_all_materials(self) -> list[dict[str, Any]]:
+        self._state.calls.append(("get_all_materials",))
+        if self._state.materials_error is not None:
+            raise self._state.materials_error
+        return self._state.materials
+
+    async def get_all_planets(self) -> list[dict[str, Any]]:
+        self._state.calls.append(("get_all_planets",))
+        if self._state.planets_error is not None:
+            raise self._state.planets_error
+        return self._state.planets
 
     async def close(self) -> None:
         self._state.calls.append(("close",))
@@ -189,6 +206,8 @@ def fake_fio(monkeypatch: pytest.MonkeyPatch) -> FakeFIOState:
     monkeypatch.setattr("app.routers.auth.FIOClient", build_client)
     monkeypatch.setattr("app.services.fio_sync.FIOClient", build_client)
     monkeypatch.setattr("app.services.fio_lookup.FIOClient", build_client)
+    monkeypatch.setattr("app.services.material_sync.FIOClient", build_client)
+    monkeypatch.setattr("app.services.planet_sync.FIOClient", build_client)
     return state
 
 

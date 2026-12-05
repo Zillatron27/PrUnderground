@@ -26,7 +26,7 @@ def check_column_exists(table_name: str, column_name: str) -> bool:
     return column_name in columns
 
 
-def main():
+def main() -> None:
     """Add discord_template column to users table if it doesn't exist."""
     if check_column_exists("users", "discord_template"):
         print("Column 'discord_template' already exists in users table. No migration needed.")

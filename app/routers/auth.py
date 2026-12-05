@@ -1,6 +1,6 @@
 import logging
 from fastapi import APIRouter, Depends, HTTPException, Request, Form
-from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from typing import Optional
@@ -11,11 +11,13 @@ from ..models import User
 from ..fio_client import FIOClient, FIOAuthError, FIOError
 from ..audit import log_audit, AuditAction
 from ..csrf import verify_csrf, get_cookie_settings
+from ..display_flags import is_htmx_request, redirect_to, with_display_flags
 from ..template_utils import render_template
 from ..encryption import encrypt_api_key, decrypt_api_key, ApiKeyDecryptionError
 from ..rate_limit import limiter
 from ..secret_config import require_secret
 from ..services.telemetry import increment_stat, Metrics
+from ..clock import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +90,7 @@ async def require_key_owned_by(client: FIOClient, fio_username: str) -> None:
 
 
 @router.get("/login", response_class=HTMLResponse)
-async def login_page(request: Request):
+async def login_page(request: Request) -> HTMLResponse:
     """Show the login page - just asks for username first."""
     return render_template(
         request,
@@ -104,7 +106,7 @@ async def check_user(
     fio_username: str = Form(...),
     csrf_token: str = Form(None),
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """
     Step 1: Check if user exists, then prompt for API key.
     Always requires the user to provide their API key to authenticate.
@@ -135,7 +137,7 @@ async def connect_fio(
     fio_api_key: str = Form(...),
     csrf_token: str = Form(None),
     db: Session = Depends(get_db),
-):
+) -> Response:
     """
     Step 2: Verify API key and create/update user.
     """
@@ -227,7 +229,7 @@ async def connect_fio(
         increment_stat(db, Metrics.ACTIVE_USERS_DAILY)
 
     # Store signed session token
-    response = RedirectResponse(url="/dashboard", status_code=303)
+    response = redirect_to(request, "/dashboard")
     settings = get_cookie_settings(request)
     response.set_cookie(
         key="session",
@@ -243,11 +245,11 @@ async def connect_fio(
 async def account_page(
     request: Request,
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """Show account settings and stored info."""
     user = get_current_user(request, db)
     if not user:
-        return RedirectResponse(url="/auth/login", status_code=303)
+        raise login_required(request)
 
     # Mask the API key for display (show first 8 and last 4 chars)
     # Decrypt first since it's stored encrypted
@@ -283,12 +285,12 @@ async def refresh_api_key(
     fio_api_key: str = Form(...),
     csrf_token: str = Form(None),
     db: Session = Depends(get_db),
-):
+) -> Response:
     """Update the stored API key."""
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
     if not user:
-        return RedirectResponse(url="/auth/login", status_code=303)
+        raise login_required(request)
 
     # Verify the new key works
     client = FIOClient(api_key=fio_api_key)
@@ -307,7 +309,7 @@ async def refresh_api_key(
 
         log_audit(db, AuditAction.API_KEY_UPDATED, user_id=user.id)
 
-        return RedirectResponse(url="/auth/account?updated=1", status_code=303)
+        return redirect_to(request, "/auth/account?updated=1")
     except FIOAuthError as e:
         return render_template(
             request,
@@ -348,12 +350,12 @@ async def update_contact_info(
     discord_username: Optional[str] = Form(None),
     csrf_token: str = Form(None),
     db: Session = Depends(get_db),
-):
+) -> RedirectResponse:
     """Update the user's contact information (MD name and Discord username)."""
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
     if not user:
-        return RedirectResponse(url="/auth/login", status_code=303)
+        raise login_required(request)
 
     # Clean and validate managing_director
     if managing_director and managing_director.strip():
@@ -369,7 +371,7 @@ async def update_contact_info(
 
     db.commit()
 
-    return RedirectResponse(url="/auth/account?contact_updated=1", status_code=303)
+    return redirect_to(request, "/auth/account?contact_updated=1")
 
 
 @router.post("/update-discord-template")
@@ -378,12 +380,12 @@ async def update_discord_template(
     discord_template: Optional[str] = Form(None),
     csrf_token: str = Form(None),
     db: Session = Depends(get_db),
-):
+) -> Response:
     """Update the user's Discord template."""
     await verify_csrf(request, csrf_token)
     user = get_current_user(request, db)
     if not user:
-        return RedirectResponse(url="/auth/login", status_code=303)
+        raise login_required(request)
 
     # Validate template if provided
     if discord_template and discord_template.strip():
@@ -409,7 +411,7 @@ async def update_discord_template(
 
     db.commit()
 
-    return RedirectResponse(url="/auth/account?template_updated=1", status_code=303)
+    return redirect_to(request, "/auth/account?template_updated=1")
 
 
 @router.post("/update-theme")
@@ -458,19 +460,18 @@ async def preview_discord_template(
     request: Request,
     discord_template: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-):
+) -> HTMLResponse:
     """Render a preview of the Discord template with the user's listings."""
     user = get_current_user(request, db)
     if not user:
         return HTMLResponse("<div class='preview-error'>Not logged in</div>", status_code=401)
 
-    from datetime import datetime
     from sqlalchemy import or_
-    from ..services.discord_format import render_discord, DEFAULT_TEMPLATE
+    from ..services.discord_format import render_discord
 
     # Get user's active listings for preview (not expired)
     from ..models import Listing
-    now = datetime.utcnow()
+    now = utc_now()
     listings = db.query(Listing).filter(
         Listing.user_id == user.id,
         or_(Listing.expires_at.is_(None), Listing.expires_at > now)
@@ -506,7 +507,7 @@ async def logout(
     request: Request,
     csrf_token: str = Form(None),
     db: Session = Depends(get_db),
-):
+) -> RedirectResponse:
     """
     Log out the current user on every device.
 
@@ -521,7 +522,7 @@ async def logout(
         db.commit()
         log_audit(db, AuditAction.USER_LOGOUT, user_id=user.id)
 
-    response = RedirectResponse(url="/", status_code=303)
+    response = redirect_to(request, "/")
     # The deletion must carry the same SameSite/Secure attributes the cookie
     # was set with, or browsers ignore it inside the cross-site APEX iframe.
     response.delete_cookie(key="session", httponly=True, **get_cookie_settings(request))
@@ -551,9 +552,25 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User | 
     return user
 
 
+def login_required(request: Request) -> HTTPException:
+    """
+    The answer to a request that needs a logged-in user and has none. Raise it.
+
+    A page load or form post gets a 303 to the login page. An HTMX request
+    gets an empty 204 with an HX-Redirect header instead: HTMX's XHR would
+    follow a 303 and swap the whole login page, navbar included, into a table
+    body or status span, whereas HX-Redirect makes HTMX navigate the page.
+    Both keep the page's display flags (embed mode).
+    """
+    login_url = with_display_flags(request, "/auth/login")
+    if is_htmx_request(request):
+        return HTTPException(status_code=204, headers={"HX-Redirect": login_url})
+    return HTTPException(status_code=303, headers={"Location": login_url})
+
+
 def require_user(request: Request, db: Session = Depends(get_db)) -> User:
-    """Require a logged-in user, redirect to login if not."""
+    """Require a logged-in user; send anyone else to the login page."""
     user = get_current_user(request, db)
     if not user:
-        raise HTTPException(status_code=303, headers={"Location": "/auth/login"})
+        raise login_required(request)
     return user

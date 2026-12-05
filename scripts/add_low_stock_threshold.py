@@ -27,7 +27,7 @@ def check_column_exists(table_name: str, column_name: str) -> bool:
     return column_name in columns
 
 
-def main():
+def main() -> None:
     """Add low_stock_threshold column to listings and bundles if it doesn't exist."""
     changes_made = False
 

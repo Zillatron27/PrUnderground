@@ -11,7 +11,7 @@ from ..models import Bundle, User, Listing, PriceType, ListingType
 from ..services.fio_lookup import load_production_suggestions, load_storage_locations
 from ..services.material_sync import get_all_materials_from_db, get_material_categories, get_material_category_map
 from ..services.planet_sync import get_all_locations_from_db
-from ..utils import LISTING_STATUS_ORDER, format_price, clean_str
+from ..utils import LISTING_STATUS_ORDER, clean_str, clear_fio_quantity_if_relinked, format_price
 from ..services.fio_sync import get_sync_staleness
 from ..services.cx_sync import get_cx_prices_bulk, get_sync_age_string as get_cx_sync_age
 from ..audit import log_audit, AuditAction
@@ -439,6 +439,7 @@ async def update_listing(
     if listing.user_id != user.id:
         raise HTTPException(status_code=403, detail="Not your listing")
 
+    clear_fio_quantity_if_relinked(listing, clean_str(storage_id), material_ticker.upper())
     listing.material_ticker = material_ticker.upper()
     listing.quantity = quantity
     listing.price_type = PriceType(price_type)

@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from ..models import User, Listing, Bundle, BundleItem
 from ..schemas import BundleImport, ListingImport
+from ..utils import clear_fio_quantity_if_relinked
 
 
 # Current schema version - increment when making breaking changes
@@ -321,6 +322,8 @@ def _apply_listings(
             # Only fields present in the file are changed, so a partial
             # record does not reset the listing's other settings to defaults.
             updates = record.model_dump(include=record.model_fields_set, exclude={"material_ticker"})
+            if "storage_id" in updates:
+                clear_fio_quantity_if_relinked(existing, updates["storage_id"])
             for field, value in updates.items():
                 setattr(existing, field, value)
             existing.updated_at = datetime.utcnow()
@@ -354,6 +357,8 @@ def _apply_bundles(
             result.skipped += 1
         elif existing is not None and mode == ImportMode.MERGE_UPDATE:
             updates = record.model_dump(include=record.model_fields_set, exclude={"name", "items"})
+            if "storage_id" in updates:
+                clear_fio_quantity_if_relinked(existing, updates["storage_id"])
             for field, value in updates.items():
                 setattr(existing, field, value)
             # Assigning the collection lets delete-orphan remove the old items.

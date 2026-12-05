@@ -156,6 +156,28 @@ def get_bundle_stock_status(bundle: Bundle) -> Optional[str]:
     return STOCK_IN
 
 
+def clear_fio_quantity_if_relinked(
+    item: Listing | Bundle,
+    new_storage_id: Optional[str],
+    new_material_ticker: Optional[str] = None,
+) -> None:
+    """
+    Forget an item's FIO figure when it stops describing the item (domain rule R2).
+
+    Call before saving a new storage link (and, for a listing, a new material).
+    If the storage changes or is cleared, or the listing's material changes,
+    available_quantity was counted for something the item no longer tracks,
+    so it and its stock_synced_at are cleared in the same save. A frozen FIO
+    figure can then never be shown for something no longer synced; the next
+    sync fills in the real one.
+    """
+    storage_changed = item.storage_id != new_storage_id
+    material_changed = new_material_ticker is not None and item.material_ticker != new_material_ticker
+    if storage_changed or material_changed:
+        item.available_quantity = None
+        item.stock_synced_at = None
+
+
 def is_sync_stale(item: Listing | Bundle, hours: int = 24) -> bool:
     """
     True if a FIO-linked listing or bundle shows a FIO figure older than `hours`.

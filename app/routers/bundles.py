@@ -8,7 +8,7 @@ from typing import Optional, List
 
 from ..database import get_db
 from ..models import User, Bundle, BundleItem, ListingType, BundleStockMode
-from ..utils import clean_str
+from ..utils import clean_str, clear_fio_quantity_if_relinked
 from ..audit import log_audit, AuditAction
 from ..csrf import verify_csrf
 from ..services.telemetry import increment_stat, Metrics
@@ -392,18 +392,17 @@ async def update_bundle(
     bundle_storage_id = None
     bundle_storage_name = None
     bundle_ready_quantity = None
-    bundle_available_quantity = None
 
     if bundle_stock_mode == BundleStockMode.MANUAL:
         bundle_quantity = quantity
     elif bundle_stock_mode == BundleStockMode.FIO_SYNC:
         bundle_storage_id = clean_str(storage_id)
         bundle_storage_name = clean_str(storage_name)
-        # Keep existing available_quantity if same storage, otherwise reset
-        if bundle.storage_id == bundle_storage_id:
-            bundle_available_quantity = bundle.available_quantity
     elif bundle_stock_mode == BundleStockMode.MADE_TO_ORDER:
         bundle_ready_quantity = ready_quantity
+
+    # Leaving FIO_SYNC clears the storage too, so this also drops the figure then.
+    clear_fio_quantity_if_relinked(bundle, bundle_storage_id)
 
     # Update bundle fields
     bundle.name = name.strip()
@@ -419,7 +418,6 @@ async def update_bundle(
     bundle.storage_id = bundle_storage_id
     bundle.storage_name = bundle_storage_name
     bundle.ready_quantity = bundle_ready_quantity
-    bundle.available_quantity = bundle_available_quantity
     bundle.low_stock_threshold = low_stock_threshold
 
     # Replace all items (delete old, add new)

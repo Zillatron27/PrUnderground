@@ -1,5 +1,6 @@
 """Admin router for statistics dashboard and admin-only features."""
 
+import html
 import logging
 import os
 from datetime import timedelta
@@ -101,7 +102,7 @@ async def force_cx_sync(
         return f'<span class="success-message">CX sync complete: {inserted} inserted, {updated} updated</span>'
     except Exception as e:
         logger.error(f"Manual CX sync failed: {e}")
-        return f'<span class="error-message">CX sync failed: {e}</span>'
+        return f'<span class="error-message">CX sync failed: {html.escape(str(e))}</span>'
     finally:
         sync_db.close()
 

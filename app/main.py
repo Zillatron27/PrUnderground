@@ -13,18 +13,17 @@ from sqlalchemy.orm import Session
 from slowapi.errors import RateLimitExceeded
 
 from .database import engine, Base, get_db
-from .models import User, Listing, Bundle
+from .models import Listing, Bundle
 from .routers import auth, listings, profile, data, bundles, admin
 from .routers.auth import get_current_user, require_user
-from .fio_client import FIOClient, extract_active_production
 from .fio_cache import fio_cache
-from .encryption import decrypt_api_key, ApiKeyDecryptionError
 from .csrf import verify_csrf
 from .rate_limit import limiter
 from .utils import format_price
 from .audit import AuditLog, log_audit, AuditAction  # Import to register model
 from .template_utils import templates, render_template
 from .services.fio_sync import sync_user_fio_data, get_sync_staleness
+from .services.fio_lookup import load_production_suggestions
 from .services.material_sync import sync_materials, is_material_sync_needed, get_material_category_map
 from .services.planet_sync import sync_planets, is_planet_sync_needed
 from .services.cx_sync import get_cx_prices_bulk, get_sync_age_string as get_cx_sync_age
@@ -193,48 +192,21 @@ async def dashboard(request: Request, db: Session = Depends(get_db)):
     )
 
 
-async def fetch_suggestions(user: User) -> list:
-    """
-    Fetch production suggestions for a user (what they're producing).
-    Uses cache if available, fetches from FIO if not.
-    """
-    username = user.fio_username
-
-    # Check cache first
-    cached = fio_cache.get_suggestions(username)
-    if cached is not None:
-        return cached
-
-    # Fetch from FIO
-    suggestions = []
-    if user.fio_api_key:
-        try:
-            decrypted_key = decrypt_api_key(user.fio_api_key)
-        except ApiKeyDecryptionError:
-            return suggestions
-        client = FIOClient(api_key=decrypted_key)
-        try:
-            production_lines = await client.get_user_production(username)
-            suggestions = sorted(extract_active_production(production_lines))
-            fio_cache.set_suggestions(username, suggestions)
-        except Exception as e:
-            logger.error(f"Failed to fetch suggestions for {username}: {e}")
-        finally:
-            await client.close()
-
-    return suggestions
-
-
 @app.get("/api/dashboard/suggestions", response_class=HTMLResponse)
 async def dashboard_suggestions(request: Request, db: Session = Depends(get_db)):
     """HTMX endpoint: Fetch production suggestions (cached)."""
     user = require_user(request, db)
-    suggestions = await fetch_suggestions(user)
+    lookup = await load_production_suggestions(user)
     material_categories = get_material_category_map(db)
 
     return templates.TemplateResponse(
         "partials/dashboard_suggestions.html",
-        {"request": request, "suggestions": suggestions, "material_categories": material_categories},
+        {
+            "request": request,
+            "suggestions": lookup.data or [],
+            "stale_since": lookup.stale_since,
+            "material_categories": material_categories,
+        },
     )
 
 
@@ -254,12 +226,19 @@ async def dashboard_inventory(request: Request, db: Session = Depends(get_db)):
         .all()
     )
 
-    # Build listing_inventory dict for template (actual/reserve/available breakdown)
+    # Build listing_inventory dict for template (actual/reserve/available breakdown).
+    # Only FIO-linked listings have one; the rest show their typed-in quantity.
     listing_inventory = {}
     for listing in user_listings:
-        if listing.available_quantity is not None:
+        if listing.storage_id is not None and listing.available_quantity is not None:
             reserve = listing.reserve_quantity or 0
-            actual = listing.available_quantity + reserve
+            # Only available (FIO stock minus reserve, floored at 0) is stored.
+            # Above 0 that gives back the FIO stock exactly; at 0 the stock was
+            # somewhere between 0 and the reserve, so no number is shown.
+            if listing.available_quantity > 0 or reserve == 0:
+                actual = listing.available_quantity + reserve
+            else:
+                actual = None
             listing_inventory[listing.id] = {
                 "actual": actual,
                 "reserve": reserve,
@@ -314,15 +293,17 @@ async def refresh_fio_data(
     await verify_csrf(request, csrf_token)
     user = require_user(request, db)
 
+    # Expire the cached FIO data so suggestions and dropdowns refetch, but
+    # keep it as the fallback for when FIO cannot be reached. Done before
+    # the sync, which stores fresh storage data in the same cache.
+    fio_cache.expire_user(user.fio_username)
+
     # Sync FIO data (forced refresh)
     success = await sync_user_fio_data(user, db, force=True)
 
     # Audit log and telemetry
     log_audit(db, AuditAction.FIO_REFRESH, user_id=user.id)
     increment_stat(db, Metrics.FIO_SYNCS)
-
-    # Also invalidate suggestions cache so they refresh
-    fio_cache.invalidate_user(user.fio_username)
 
     if success:
         return '<span class="fio-refresh-status">FIO data updated: just now</span>'

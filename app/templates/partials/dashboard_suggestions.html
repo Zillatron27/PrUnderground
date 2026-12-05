@@ -1,5 +1,8 @@
 {% if suggestions %}
 <p>You're currently producing these materials:</p>
+{% if stale_since %}
+<p class="text-dim">FIO could not be reached: production as of {{ stale_since.strftime('%d %b %H:%M') }} UTC.</p>
+{% endif %}
 <div class="suggestion-chips" id="quick-add-chips">
     {% for material in suggestions %}
     {%- set cat = material_categories.get(material) if material_categories else None -%}

@@ -1,5 +1,10 @@
-{% if items %}
+{% if fio_unavailable %}
+<p class="help-text error-text">FIO could not be reached, so there is no inventory to preview.</p>
+{% elif items %}
 <div class="inventory-preview" style="margin-top: var(--space-sm);">
+    {% if stale_since %}
+    <p class="help-text">FIO could not be reached: stock as of {{ stale_since.strftime('%d %b %H:%M') }} UTC.</p>
+    {% endif %}
     <table class="bundle-items-table">
         <thead>
             <tr>

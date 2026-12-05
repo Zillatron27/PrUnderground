@@ -1,9 +1,11 @@
 """Shared utility functions."""
 
 from datetime import datetime
-from typing import Optional
+from typing import Iterable, Optional
 
-from .models import PriceType
+from sqlalchemy import and_, case, func
+
+from .models import Bundle, BundleStockMode, Exchange, Listing, PriceType
 
 
 def clean_str(val: Optional[str]) -> Optional[str]:
@@ -70,64 +72,171 @@ def calculate_cx_actual_price(cx_ask: float, offset: float, is_absolute: bool) -
         return cx_ask * (1 + offset / 100)
 
 
-def get_stock_status(listing) -> Optional[str]:
+# SQL mirror of the per-unit price a buyer sees, for sorting listings by price.
+# An absolute price is itself; a CX-relative one is calculate_cx_actual_price
+# above applied to the cached CX ask, and unknown (NULL) when there is no ask,
+# because its stored offset is not a price. The query must outer-join
+# Exchange on the listing's ticker and price_exchange.
+LISTING_PRICE_SQL = case(
+    (
+        Listing.price_type == PriceType.CX_RELATIVE,
+        case(
+            (Listing.price_cx_is_absolute.is_(True), Exchange.price_ask + Listing.price_value),
+            else_=Exchange.price_ask * (1 + Listing.price_value / 100.0),
+        ),
+    ),
+    else_=Listing.price_value,
+)
+
+LISTING_PRICE_EXCHANGE_JOIN = and_(
+    Exchange.material_ticker == Listing.material_ticker,
+    Exchange.exchange_code == Listing.price_exchange,
+)
+
+
+# Stock status values shared by listings and bundles. None (no status) is not
+# one of them: it means the quantity is unknown and nothing is shown.
+STOCK_OUT = "out"
+STOCK_LOW = "low"
+STOCK_IN = "in_stock"
+
+# A listing with no threshold of its own uses this one.
+DEFAULT_LISTING_LOW_STOCK_THRESHOLD = 10
+
+
+def get_stock_status(listing: Listing) -> Optional[str]:
     """
-    Get stock status from listing's stored available_quantity.
-    Uses listing's low_stock_threshold if set, otherwise defaults to 10.
-    Returns 'out', 'low', or None (ok/no data).
+    Stock status of a listing (domain rule R1).
+
+    Judged on the listing's effective quantity (FIO-derived when linked to a
+    storage, typed-in otherwise; see Listing.effective_quantity):
+    - OUT when it is 0
+    - LOW when it is above 0 and at or below the listing's low-stock threshold
+      (default 10)
+    - IN STOCK when it is above the threshold
+    - no status (None) when it is unknown: no badge, no dot, neutral quantity.
+
+    LISTING_STATUS_ORDER below is the SQL mirror of this function, used for
+    sorting. Change both together.
     """
-    if listing.available_quantity is None:
+    quantity = listing.effective_quantity
+    if quantity is None:
         return None
-    if listing.available_quantity == 0:
-        return "out"
-    threshold = listing.low_stock_threshold if listing.low_stock_threshold is not None else 10
-    if listing.available_quantity <= threshold:
-        return "low"
-    return None
+    if quantity == 0:
+        return STOCK_OUT
+    threshold = (
+        listing.low_stock_threshold
+        if listing.low_stock_threshold is not None
+        else DEFAULT_LISTING_LOW_STOCK_THRESHOLD
+    )
+    if quantity <= threshold:
+        return STOCK_LOW
+    return STOCK_IN
 
 
-def get_bundle_stock_status(bundle) -> Optional[str]:
+# SQL mirror of get_stock_status, as a sort key. Ascending order puts the
+# listings a buyer can act on first: in stock, then low, then those with no
+# status (quantity unknown, so possibly available), then out of stock last.
+LISTING_STATUS_ORDER = case(
+    (Listing.effective_quantity.is_(None), 2),
+    (Listing.effective_quantity == 0, 3),
+    (
+        Listing.effective_quantity
+        <= func.coalesce(Listing.low_stock_threshold, DEFAULT_LISTING_LOW_STOCK_THRESHOLD),
+        1,
+    ),
+    else_=0,
+)
+
+
+def get_bundle_stock_status(bundle: Bundle) -> Optional[str]:
     """
-    Get stock status for a bundle based on its stock mode and threshold.
-    Returns 'out', 'low', or None (ok/no data/no threshold).
+    Stock status of a bundle.
 
-    If low_stock_threshold is None, no low stock check is performed.
+    Only MANUAL (typed-in quantity) and FIO_SYNC (available_quantity, complete
+    sets in the linked storage) bundles have a stock status. UNLIMITED and
+    MADE_TO_ORDER bundles have none; templates show their own badges.
+
+    Where bundles overlap with listings (rule R1) they agree: 0 is OUT and an
+    unknown quantity (None) has no status. Unlike listings, a bundle with no
+    low-stock threshold set gets no LOW check, so any quantity above 0 is
+    IN STOCK.
     """
-    from .models import BundleStockMode
-
-    # No threshold set means no stock checking
-    if bundle.low_stock_threshold is None:
-        # Still check for out-of-stock in applicable modes
-        if bundle.stock_mode == BundleStockMode.MANUAL:
-            if bundle.quantity is not None and bundle.quantity == 0:
-                return "out"
-        elif bundle.stock_mode == BundleStockMode.FIO_SYNC:
-            if bundle.available_quantity is not None and bundle.available_quantity == 0:
-                return "out"
-        return None
-
-    # Get the relevant quantity based on stock mode
-    qty = None
     if bundle.stock_mode == BundleStockMode.MANUAL:
-        qty = bundle.quantity
+        quantity = bundle.quantity
     elif bundle.stock_mode == BundleStockMode.FIO_SYNC:
-        qty = bundle.available_quantity
-    elif bundle.stock_mode in (BundleStockMode.UNLIMITED, BundleStockMode.MADE_TO_ORDER):
-        # These modes don't have stock limits
+        quantity = bundle.available_quantity
+    else:
         return None
 
-    if qty is None:
+    if quantity is None:
         return None
-    if qty == 0:
-        return "out"
-    if qty <= bundle.low_stock_threshold:
-        return "low"
-    return None
+    if quantity == 0:
+        return STOCK_OUT
+    if bundle.low_stock_threshold is not None and quantity <= bundle.low_stock_threshold:
+        return STOCK_LOW
+    return STOCK_IN
 
 
-def is_sync_stale(user, hours: int = 24) -> bool:
-    """Check if user's FIO sync is older than specified hours."""
-    if not user or not user.fio_last_synced:
+def merge_bundle_item_quantities(items: Iterable[tuple[str, int]]) -> dict[str, int]:
+    """
+    Total required quantity per ticker, in first-seen order (domain rule R6).
+
+    A bundle needs every row of a ticker from the same stock, so rows RAT x10
+    and RAT x5 mean 15 RAT per set, not two independent checks against the
+    same 10 RAT in storage.
+    """
+    merged: dict[str, int] = {}
+    for ticker, quantity in items:
+        merged[ticker] = merged.get(ticker, 0) + quantity
+    return merged
+
+
+def complete_bundle_sets(inventory: dict[str, int], required: dict[str, int]) -> int:
+    """How many complete bundles the inventory makes: the fewest sets any one item allows."""
+    if not required:
+        return 0
+    return min(
+        inventory.get(ticker, 0) // quantity if quantity > 0 else 0
+        for ticker, quantity in required.items()
+    )
+
+
+def clear_fio_quantity_if_relinked(
+    item: Listing | Bundle,
+    new_storage_id: Optional[str],
+    new_material_ticker: Optional[str] = None,
+) -> None:
+    """
+    Forget an item's FIO figure when it stops describing the item (domain rule R2).
+
+    Call before saving a new storage link (and, for a listing, a new material).
+    If the storage changes or is cleared, or the listing's material changes,
+    available_quantity was counted for something the item no longer tracks,
+    so it and its stock_synced_at are cleared in the same save. A frozen FIO
+    figure can then never be shown for something no longer synced; the next
+    sync fills in the real one.
+    """
+    storage_changed = item.storage_id != new_storage_id
+    material_changed = new_material_ticker is not None and item.material_ticker != new_material_ticker
+    if storage_changed or material_changed:
+        item.available_quantity = None
+        item.stock_synced_at = None
+
+
+def is_sync_stale(item: Listing | Bundle, hours: int = 24) -> bool:
+    """
+    True if a FIO-linked listing or bundle shows a FIO figure older than `hours`.
+
+    Judged on the item's own stock_synced_at (rule R4), not on the owner's
+    fio_last_synced: a sync can succeed while this item's storage was missing
+    from FIO's answer, leaving its figure as old as it was. An item that is
+    not linked to a FIO storage shows no FIO figure and is never stale; a
+    linked one that was never refreshed is.
+    """
+    if item.storage_id is None:
+        return False
+    if item.stock_synced_at is None:
         return True
-    age = datetime.utcnow() - user.fio_last_synced
+    age = datetime.utcnow() - item.stock_synced_at
     return age.total_seconds() > (hours * 3600)

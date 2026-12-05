@@ -18,6 +18,8 @@ class CacheEntry:
     """A single cache entry with data and expiration."""
     data: Any
     expires_at: datetime
+    # When the data was fetched, so a fallback to an expired entry can say how old it is
+    stored_at: datetime
 
     def is_expired(self) -> bool:
         return datetime.utcnow() >= self.expires_at
@@ -60,9 +62,11 @@ class FIOCache:
 
     def _make_entry(self, data: Any) -> CacheEntry:
         """Create a cache entry with TTL."""
+        now = datetime.utcnow()
         return CacheEntry(
             data=data,
-            expires_at=datetime.utcnow() + timedelta(seconds=self.ttl_seconds)
+            expires_at=now + timedelta(seconds=self.ttl_seconds),
+            stored_at=now,
         )
 
     def get_production(self, username: str) -> Optional[list]:
@@ -137,6 +141,14 @@ class FIOCache:
         cache = self._get_user_cache(username)
         cache.storage_locations = self._make_entry(data)
 
+    def get_last_known_storage_locations(self, username: str) -> Optional[CacheEntry]:
+        """The last storage locations cached for a user, expired or not (stale fallback)."""
+        return self._get_user_cache(username).storage_locations
+
+    def get_last_known_suggestions(self, username: str) -> Optional[CacheEntry]:
+        """The last suggestions cached for a user, expired or not (stale fallback)."""
+        return self._get_user_cache(username).suggestions
+
     # Global (public) data methods
     def get_all_materials(self) -> Optional[list]:
         """Get cached all_materials if valid."""
@@ -157,6 +169,22 @@ class FIOCache:
         """Update the last refresh timestamp."""
         cache = self._get_user_cache(username)
         cache.last_refresh = datetime.utcnow()
+
+    def expire_user(self, username: str) -> None:
+        """
+        Force a user's next lookups to fetch from FIO, keeping the data.
+
+        Unlike invalidate_user, the expired entries stay available as the
+        last known copy for when that fetch fails (stale data over no data).
+        """
+        cache = self._get_user_cache(username)
+        now = datetime.utcnow()
+        for entry in (
+            cache.production, cache.storage, cache.sites, cache.warehouses,
+            cache.suggestions, cache.storage_locations,
+        ):
+            if entry is not None:
+                entry.expires_at = now
 
     def invalidate_user(self, username: str):
         """Clear all cached data for a user (force refresh)."""

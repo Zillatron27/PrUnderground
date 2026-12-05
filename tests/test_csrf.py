@@ -105,10 +105,12 @@ def test_valid_csrf_token_gets_past_the_check_on_fio_refresh(
     client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     log_in_as(client, make_user(db, "alice"))
-    sync_calls: list[User] = []
+    sync_calls: list[str] = []
 
     async def stub_sync(user: User, db: Session, force: bool = False) -> bool:
-        sync_calls.append(user)
+        # The username is read now: once the request's session closes, the
+        # User object is detached and its expired attributes cannot load.
+        sync_calls.append(user.fio_username)
         return True
 
     monkeypatch.setattr("app.main.sync_user_fio_data", stub_sync)
@@ -119,7 +121,7 @@ def test_valid_csrf_token_gets_past_the_check_on_fio_refresh(
 
     assert response.status_code == 200
     assert "FIO data updated" in response.text
-    assert [user.fio_username for user in sync_calls] == ["alice"]
+    assert sync_calls == ["alice"]
 
 
 def test_csrf_token_that_does_not_match_the_cookie_is_rejected(

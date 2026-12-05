@@ -16,7 +16,8 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
 from ..models import User, Listing, Bundle, BundleItem
-from ..schemas import BundleImport, ListingImport
+from ..schemas import BundleImport, ListingImport, describe_validation_error
+from ..utils import clear_fio_quantity_if_relinked
 
 
 # Current schema version - increment when making breaking changes
@@ -292,7 +293,7 @@ def _validate_section(
         try:
             valid.append((index, schema.model_validate(raw)))
         except ValidationError as exc:
-            result.reject(section, index, label, _format_validation_error(exc))
+            result.reject(section, index, label, describe_validation_error(exc))
     return valid
 
 
@@ -321,6 +322,8 @@ def _apply_listings(
             # Only fields present in the file are changed, so a partial
             # record does not reset the listing's other settings to defaults.
             updates = record.model_dump(include=record.model_fields_set, exclude={"material_ticker"})
+            if "storage_id" in updates:
+                clear_fio_quantity_if_relinked(existing, updates["storage_id"])
             for field, value in updates.items():
                 setattr(existing, field, value)
             existing.updated_at = datetime.utcnow()
@@ -354,6 +357,8 @@ def _apply_bundles(
             result.skipped += 1
         elif existing is not None and mode == ImportMode.MERGE_UPDATE:
             updates = record.model_dump(include=record.model_fields_set, exclude={"name", "items"})
+            if "storage_id" in updates:
+                clear_fio_quantity_if_relinked(existing, updates["storage_id"])
             for field, value in updates.items():
                 setattr(existing, field, value)
             # Assigning the collection lets delete-orphan remove the old items.
@@ -375,16 +380,6 @@ def _record_label(raw: object, label_field: str) -> Optional[str]:
             # Bounded so a hostile file cannot echo a huge string back.
             return value[:MAX_LABEL_LENGTH]
     return None
-
-
-def _format_validation_error(exc: ValidationError) -> str:
-    """Summarise a pydantic error as 'field: reason; field: reason' without echoing input values."""
-    parts = []
-    for error in exc.errors(include_input=False, include_url=False):
-        location = ".".join(str(part) for part in error["loc"])
-        message = error["msg"].removeprefix("Value error, ")
-        parts.append(f"{location}: {message}" if location else message)
-    return "; ".join(parts)
 
 
 def _describe_error(error: dict) -> str:

@@ -100,7 +100,7 @@ def render_listings_by_location(listings: list, include_emoji: bool = True) -> s
         items = []
         for listing in sorted(loc_listings, key=lambda l: l.material_ticker):
             price_str = format_price(listing)
-            qty = listing.available_quantity if listing.available_quantity is not None else listing.quantity
+            qty = listing.effective_quantity
             qty_str = f" × {qty:,}" if qty else ""
             prefix = "• " if include_emoji else "- "
             items.append(f"{prefix}{listing.material_ticker}{qty_str} @ {price_str}")

@@ -10,9 +10,11 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from ..models import User, Listing, Bundle, BundleStockMode
-from ..fio_client import FIOClient, extract_storage_locations
+from ..fio_cache import fio_cache
+from ..fio_client import FIOClient
 from ..encryption import decrypt_api_key, ApiKeyDecryptionError
-from .planet_sync import get_cx_station_names
+from ..utils import complete_bundle_sets, merge_bundle_item_quantities
+from .fio_lookup import fetch_storage_locations
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +34,8 @@ async def sync_user_fio_data(user: User, db: Session, force: bool = False) -> bo
     Only syncs if force=True OR is_sync_needed() returns True.
 
     Updates:
-    - This user's listings with current available_quantity
+    - This user's listings and FIO_SYNC bundles with current
+      available_quantity and stock_synced_at, where FIO reported their storage
     - user.fio_last_synced timestamp
 
     Returns True if successful (or no sync needed), False if sync failed.
@@ -53,23 +56,21 @@ async def sync_user_fio_data(user: User, db: Session, force: bool = False) -> bo
     client = FIOClient(api_key=decrypted_key)
 
     try:
-        # Fetch FIO data
-        raw_storages = await client.get_user_storage(user.fio_username)
-        sites = await client.get_user_sites(user.fio_username)
-        warehouses = await client.get_user_warehouses(user.fio_username)
-
-        # Get CX station names from database for is_cx identification
-        cx_station_names = get_cx_station_names(db)
-
-        # Process into storage locations with inventory
-        storage_locations = extract_storage_locations(
-            raw_storages, sites, warehouses, cx_station_names
-        )
+        storage_locations = await fetch_storage_locations(client, user.fio_username, db)
+        # The storage dropdowns and bundle preview read this same cache entry,
+        # so a dashboard sync refreshes them too.
+        fio_cache.set_storage_locations(user.fio_username, storage_locations)
 
         # Build inventory map: storage_id -> {material_ticker -> amount}
         storage_inventory = {}
         for storage in storage_locations:
             storage_inventory[storage["addressable_id"]] = storage["items"]
+
+        # Stale data over no data, shown honestly (domain rule R4): an item
+        # whose linked storage is missing from FIO's answer keeps its last
+        # known available_quantity, and stock_synced_at is set only for items
+        # actually refreshed here, so each figure's age stays visible.
+        synced_at = datetime.utcnow()
 
         # Update this user's listings
         user_listings = db.query(Listing).filter(Listing.user_id == user.id).all()
@@ -80,8 +81,7 @@ async def sync_user_fio_data(user: User, db: Session, force: bool = False) -> bo
                 actual = items.get(listing.material_ticker, 0)
                 reserve = listing.reserve_quantity or 0
                 listing.available_quantity = max(0, actual - reserve)
-            # If no storage linked or storage not found, keep existing value
-            # (stale data is better than no data)
+                listing.stock_synced_at = synced_at
 
         # Update FIO_SYNC bundles
         user_bundles = db.query(Bundle).filter(
@@ -91,18 +91,16 @@ async def sync_user_fio_data(user: User, db: Session, force: bool = False) -> bo
 
         for bundle in user_bundles:
             if bundle.storage_id and bundle.storage_id in storage_inventory:
-                items = storage_inventory[bundle.storage_id]
-                available = None
-                for bundle_item in bundle.items:
-                    stock = items.get(bundle_item.material_ticker, 0)
-                    can_make = stock // bundle_item.quantity if bundle_item.quantity > 0 else 0
-                    if available is None or can_make < available:
-                        available = can_make
-                bundle.available_quantity = available if available is not None else 0
-            # If no storage linked or storage not found, keep existing value
+                # Merged per ticker so bundles saved before duplicate rows
+                # were merged on save are still counted correctly.
+                required = merge_bundle_item_quantities(
+                    (item.material_ticker, item.quantity) for item in bundle.items
+                )
+                bundle.available_quantity = complete_bundle_sets(storage_inventory[bundle.storage_id], required)
+                bundle.stock_synced_at = synced_at
 
         # Update sync timestamp
-        user.fio_last_synced = datetime.utcnow()
+        user.fio_last_synced = synced_at
 
         db.commit()
         logger.info(f"FIO sync complete for {user.fio_username}: {len(user_listings)} listings updated")

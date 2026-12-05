@@ -47,9 +47,10 @@ from sqlalchemy.orm import Session  # noqa: E402
 
 from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.encryption import encrypt_api_key  # noqa: E402
+from app.fio_cache import fio_cache  # noqa: E402
 from app.fio_client import FIOAuthError  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models import User  # noqa: E402
+from app.models import Bundle, BundleItem, Listing, PriceType, User  # noqa: E402
 from app.rate_limit import limiter  # noqa: E402
 from app.routers.auth import sign_session  # noqa: E402
 
@@ -66,6 +67,14 @@ class FakeFIOState:
         self.key_owners: dict[str, str] = {}
         self.user_infos: dict[str, dict[str, Any] | None] = {}
         self.calls: list[tuple[str, ...]] = []
+        # Per-username data the user data endpoints return (default: none).
+        self.storages: dict[str, list[dict[str, Any]]] = {}
+        self.sites: dict[str, list[dict[str, Any]]] = {}
+        self.warehouses: dict[str, list[dict[str, Any]]] = {}
+        self.production: dict[str, list[dict[str, Any]]] = {}
+        # When set, every user data endpoint raises this, as an unreachable
+        # or failing FIO would.
+        self.data_error: Exception | None = None
 
     def register_key(self, api_key: str, owner: str) -> None:
         self.key_owners[api_key] = owner
@@ -93,8 +102,47 @@ class FakeFIOClient:
             username, {"CompanyCode": "TEST", "CompanyName": "Test Co"}
         )
 
+    def _user_data(
+        self, name: str, username: str, source: dict[str, list[dict[str, Any]]]
+    ) -> list[dict[str, Any]]:
+        self._state.calls.append((name, username))
+        if self._state.data_error is not None:
+            raise self._state.data_error
+        return source.get(username, [])
+
+    async def get_user_storage(self, username: str) -> list[dict[str, Any]]:
+        return self._user_data("get_user_storage", username, self._state.storages)
+
+    async def get_user_sites(self, username: str) -> list[dict[str, Any]]:
+        return self._user_data("get_user_sites", username, self._state.sites)
+
+    async def get_user_warehouses(self, username: str) -> list[dict[str, Any]]:
+        return self._user_data("get_user_warehouses", username, self._state.warehouses)
+
+    async def get_user_production(self, username: str) -> list[dict[str, Any]]:
+        return self._user_data("get_user_production", username, self._state.production)
+
     async def close(self) -> None:
         self._state.calls.append(("close",))
+
+
+def fio_storage(
+    addressable_id: str,
+    items: list[tuple[str, int, str]],
+    storage_type: str = "STORE",
+    name: str | None = None,
+) -> dict[str, Any]:
+    """A /storage/{username} entry with (ticker, amount, item Type) items."""
+    return {
+        "AddressableId": addressable_id,
+        "StorageId": f"storage-of-{addressable_id}",
+        "Name": name,
+        "Type": storage_type,
+        "StorageItems": [
+            {"MaterialTicker": ticker, "MaterialAmount": amount, "Type": item_type}
+            for ticker, amount, item_type in items
+        ],
+    }
 
 
 @pytest.fixture(autouse=True)
@@ -139,9 +187,15 @@ def fake_fio(monkeypatch: pytest.MonkeyPatch) -> FakeFIOState:
 
     # Each module imports the class by name, so each binding is patched.
     monkeypatch.setattr("app.routers.auth.FIOClient", build_client)
-    monkeypatch.setattr("app.main.FIOClient", build_client)
     monkeypatch.setattr("app.services.fio_sync.FIOClient", build_client)
+    monkeypatch.setattr("app.services.fio_lookup.FIOClient", build_client)
     return state
+
+
+@pytest.fixture(autouse=True)
+def empty_fio_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The FIO cache is a process-wide object; give every test an empty one."""
+    monkeypatch.setattr(fio_cache, "_cache", {})
 
 
 def new_client() -> TestClient:
@@ -174,6 +228,45 @@ def make_user(db: Session, username: str, api_key: str = "stored-key") -> User:
     db.commit()
     db.refresh(user)
     return user
+
+
+def add_listing(db: Session, user: User, **fields: Any) -> Listing:
+    """Insert a listing for `user`; any column can be given as a keyword."""
+    values: dict[str, Any] = {"material_ticker": "RAT", "price_type": PriceType.CONTACT_ME}
+    values.update(fields)
+    listing = Listing(user_id=user.id, **values)
+    db.add(listing)
+    db.commit()
+    db.refresh(listing)
+    return listing
+
+
+def add_bundle(
+    db: Session, user: User, items: list[tuple[str, int]] | None = None, **fields: Any
+) -> Bundle:
+    """Insert a bundle for `user` with (ticker, quantity) items, default one RAT."""
+    values: dict[str, Any] = {"name": "Starter pack"}
+    values.update(fields)
+    bundle = Bundle(user_id=user.id, **values)
+    bundle.items = [
+        BundleItem(material_ticker=ticker, quantity=quantity)
+        for ticker, quantity in (items or [("RAT", 1)])
+    ]
+    db.add(bundle)
+    db.commit()
+    db.refresh(bundle)
+    return bundle
+
+
+def table_body(html: str) -> str:
+    """The listing/bundle rows only, so page chrome cannot satisfy an assertion."""
+    return html.split("<tbody", 1)[1].split("</tbody>", 1)[0]
+
+
+def listing_order(html: str, tickers: list[str]) -> list[str]:
+    """The given tickers in the order their rows appear on a listings page."""
+    body = table_body(html)
+    return sorted(tickers, key=lambda ticker: body.index(f'data-copy="{ticker}"'))
 
 
 def log_in_as(browser: TestClient, user: User) -> str:

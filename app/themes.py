@@ -52,7 +52,6 @@ class ThemeTokens:
     color_success: str
     color_warning: str
     color_error: str
-    color_error_hover: str  # danger button hover
     color_info: str
     # Badge for "special" listings (standing listings use color-info)
     listing_special: str
@@ -60,6 +59,9 @@ class ThemeTokens:
     button_neutral_bg: str
     button_neutral_bg_hover: str
     button_neutral_text: str
+    # Set by rule from the colours above, in every preset (see rule_tokens)
+    danger_fill: str  # destructive button (Delete, Remove, Log out)
+    danger_fill_hover: str
 
 
 @dataclass(frozen=True)
@@ -71,8 +73,9 @@ class ThemePreset:
 
 # PrUn — PrUnderground's own colours, the default. Tertiary text, out of
 # stock, made to order and error keep their hue at the least lightness that
-# reads at 4.5:1 on bg-primary and bg-secondary (WCAG AA).
-PRUN = ThemeTokens(
+# reads at 4.5:1 on bg-primary and bg-secondary (WCAG AA). The rule tokens
+# are added below, once the rule functions exist.
+PRUN_COLOURS = dict(
     bg_primary="#0d0d15",
     bg_secondary="#1a1a28",
     bg_tertiary="#252535",
@@ -95,7 +98,6 @@ PRUN = ThemeTokens(
     color_success="#40c040",
     color_warning="#e08030",
     color_error="#e35050",
-    color_error_hover="#c03030",
     color_info="#40c8c8",
     listing_special="#5cb85c",
     button_neutral_bg="#404050",
@@ -131,7 +133,6 @@ DERIVED_FROM: dict[str, tuple[str, str]] = {
     "text_tertiary": ("border_medium", "text_secondary"),
     "text_inverse": ("bg_primary", "bg_secondary"),
     "accent_brand_hover": ("accent_brand", "bg_primary"),
-    "color_error_hover": ("color_error", "bg_primary"),
     "button_neutral_bg": ("border_medium", "text_secondary"),
     "button_neutral_bg_hover": ("border_medium", "text_secondary"),
     "button_neutral_text": ("text_secondary", "text_primary"),
@@ -187,6 +188,48 @@ def interpolate(start: str, end: str, fraction: float) -> str:
     )
 
 
+def adjust_until_contrast(colour: str, towards: str, against: list[str], minimum: float) -> str:
+    """
+    `colour` moved towards `towards` in steps of 1% (in sRGB) until it has at
+    least `minimum` contrast with every colour in `against`; unchanged if it
+    already has. Moving towards black or a near-black darkens it, towards
+    white lightens it; either way the hue stays close to the original.
+    """
+    fraction = 0.0
+    value = colour
+    while fraction < 1 and any(contrast_ratio(value, other) < minimum for other in against):
+        fraction = min(1.0, fraction + 0.01)
+        value = interpolate(colour, towards, fraction)
+    return value
+
+
+# How much darker the danger button gets on hover: a fixed step towards
+# bg-primary from its fill, so the hover is always darker and reads too.
+DANGER_HOVER_STEP = 0.15
+
+
+def rule_tokens(values: dict[str, str]) -> dict[str, str]:
+    """
+    Tokens set by rule from a preset's other colours, the same rule in every
+    preset (PrUn included).
+
+    danger_fill: the error colour is tuned to read as text on dark surfaces,
+    which makes it too light to carry light text (PrUn: 2.9:1). The fill is
+    the error colour darkened towards bg-primary by the least amount that
+    lets text-primary read on it at 4.5:1.
+    """
+    danger_fill = adjust_until_contrast(
+        values["color_error"], values["bg_primary"], [values["text_primary"]], WCAG_AA_TEXT
+    )
+    return {
+        "danger_fill": danger_fill,
+        "danger_fill_hover": interpolate(danger_fill, values["bg_primary"], DANGER_HOVER_STEP),
+    }
+
+
+PRUN = ThemeTokens(**PRUN_COLOURS, **rule_tokens(PRUN_COLOURS))
+
+
 def build_preset_tokens(core: dict[str, str]) -> ThemeTokens:
     """Complete a preset from its core colours using DERIVED_FROM and PrUn's fractions."""
     values = dict(core)
@@ -198,7 +241,7 @@ def build_preset_tokens(core: dict[str, str]) -> ThemeTokens:
             fraction = min(1.0, fraction + 0.01)
             value = interpolate(values[start], values[end], fraction)
         values[token] = value
-    return ThemeTokens(**values)
+    return ThemeTokens(**values, **rule_tokens(values))
 
 
 def apxm_core(bg: str, surface: str, accent: str, text: str, muted: str, highlight: str) -> dict[str, str]:

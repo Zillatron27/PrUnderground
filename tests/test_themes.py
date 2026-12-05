@@ -190,6 +190,8 @@ TEXT_PAIRS = (
     + [(colour, bg) for colour in STATUS_AND_FEEDBACK for bg in ("bg_primary", "bg_secondary")]
     + [("accent_primary", bg) for bg in ("bg_primary", "bg_secondary")]
     + [("text_inverse", "accent_primary")]
+    # Destructive buttons: light text on the danger fill, resting and hovered
+    + [("text_primary", "danger_fill"), ("text_primary", "danger_fill_hover")]
 )
 
 
@@ -204,3 +206,13 @@ def test_text_reads_at_wcag_aa(preset, text: str, background: str) -> None:
     fg, bg = getattr(preset.tokens, text), getattr(preset.tokens, background)
     ratio = _contrast(fg, bg)
     assert ratio >= AA_TEXT, f"{preset.id}: {text} {fg} on {background} {bg} is {ratio:.2f}:1"
+
+
+@pytest.mark.parametrize("preset", PRESETS, ids=lambda preset: preset.id)
+def test_danger_hover_is_darker_than_the_fill_and_keeps_the_error_hue(preset) -> None:
+    tokens = preset.tokens
+    assert _luminance(tokens.danger_fill_hover) < _luminance(tokens.danger_fill) < _luminance(tokens.color_error)
+    # Same hue family: the strongest channel of the error colour stays the strongest.
+    error = [int(tokens.color_error[i : i + 2], 16) for i in (1, 3, 5)]
+    fill = [int(tokens.danger_fill[i : i + 2], 16) for i in (1, 3, 5)]
+    assert error.index(max(error)) == fill.index(max(fill))

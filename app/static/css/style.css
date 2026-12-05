@@ -265,13 +265,15 @@ body.loading #global-spinner::after {
     border-color: var(--border-strong);
 }
 
+/* A darker fill than the error colour, so the light text reads (themes.py
+   rule_tokens). */
 .btn-danger {
-    background: var(--color-error);
+    background: var(--danger-fill);
     color: var(--text-primary);
 }
 
 .btn-danger:hover {
-    background: var(--color-error-hover);
+    background: var(--danger-fill-hover);
 }
 
 .btn-sm {

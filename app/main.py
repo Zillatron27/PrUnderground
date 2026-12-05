@@ -104,14 +104,19 @@ async def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> PlainT
     )
 
 
-# Middleware to allow embedding in APEX (Refined PrUn's XIT WEB command)
+# Response headers on every page: framing allowed only by APEX (Refined PrUn's
+# XIT WEB command), no MIME sniffing, and the Referer kept for same-origin
+# requests only. Display flags rely on that same-origin Referer on form posts
+# (app/display_flags.py), so the policy must not be tightened to no-referrer.
 @app.middleware("http")
-async def frame_headers(request: Request, call_next: RequestResponseEndpoint) -> Response:
+async def security_headers(request: Request, call_next: RequestResponseEndpoint) -> Response:
     response: Response = await call_next(request)
     response.headers["Content-Security-Policy"] = (
         "frame-ancestors 'self' https://apex.prosperousuniverse.com "
         "https://www.prosperousuniverse.com"
     )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "same-origin"
     return response
 
 # Mount static files

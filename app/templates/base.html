@@ -10,16 +10,19 @@
 {{ ui_theme_css|safe }}
     </style>
     <link rel="stylesheet" href="/static/css/style.css?v={{ static_version('css/style.css') }}">
-    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    {# htmx 1.9.10, served from the app rather than a CDN. Copied unchanged from
+       https://unpkg.com/htmx.org@1.9.10/dist/htmx.min.js
+       sha384-D1Kt99CQMDuVetoL1lrYwg5t+9QdHe7NLX/SoJYkXDFfX37iInKRy5xLSi8nO7UC #}
+    <script src="/static/js/htmx.min.js?v={{ static_version('js/htmx.min.js') }}"></script>
     <meta name="csrf-token" content="{{ csrf_token }}">
     <script>
         // Apply theme and tile style before page renders (prevents flash)
         // Prefer server-rendered values over localStorage
         (function() {
-            var theme = '{{ (current_user.color_palette if current_user and current_user.color_palette) or "" }}'
+            var theme = {{ ((current_user.color_palette if current_user and current_user.color_palette) or "")|tojson }}
                 || localStorage.getItem('pru-theme') || 'refined-prun';
             document.documentElement.setAttribute('data-theme', theme);
-            var tileStyle = '{{ (current_user.tile_style if current_user and current_user.tile_style) or "" }}'
+            var tileStyle = {{ ((current_user.tile_style if current_user and current_user.tile_style) or "")|tojson }}
                 || localStorage.getItem('pru-tile-style') || 'filled';
             document.documentElement.setAttribute('data-tile-style', tileStyle);
             // UI colour theme (app/themes.py). An unknown id matches no theme

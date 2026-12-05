@@ -7,6 +7,7 @@ for cross-origin iframe embeds (e.g., Refined PrUn's XIT WEB command).
 """
 
 import logging
+import os
 import secrets
 from typing import Optional
 from fastapi import Request, HTTPException
@@ -23,14 +24,28 @@ CSRF_TOKEN_MAX_AGE = 2 * 60 * 60  # 2 hours in seconds
 CSRF_COOKIE_NAME = "csrf_token"
 CSRF_FORM_FIELD = "csrf_token"
 
-# Allowed origins for cross-origin iframe embedding (Origin-based CSRF fallback)
-ALLOWED_EMBED_ORIGINS = {
+# Origins allowed to post without the CSRF cookie (the cross-origin iframe fallback)
+PRODUCTION_EMBED_ORIGINS = frozenset({
     "https://apex.prosperousuniverse.com",
     "https://www.prosperousuniverse.com",
-    # Local development origins
+})
+# The local dev server, accepted only when ENVIRONMENT is "development". The
+# production deployment does not set ENVIRONMENT, so unset (or any other value)
+# means production.
+DEVELOPMENT_EMBED_ORIGINS = frozenset({
     "http://localhost:8000",
     "http://127.0.0.1:8000",
-}
+})
+
+
+def embed_origins_for(environment: Optional[str]) -> frozenset[str]:
+    """The allowed embedding origins for the given ENVIRONMENT value."""
+    if environment == "development":
+        return PRODUCTION_EMBED_ORIGINS | DEVELOPMENT_EMBED_ORIGINS
+    return PRODUCTION_EMBED_ORIGINS
+
+
+ALLOWED_EMBED_ORIGINS = embed_origins_for(os.getenv("ENVIRONMENT"))
 
 csrf_serializer = URLSafeTimedSerializer(CSRF_SECRET, salt="csrf")
 

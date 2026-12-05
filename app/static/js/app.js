@@ -18,33 +18,74 @@ function showSpinner() {
     document.body.classList.add('loading');
 }
 
-// Trigger spinner on link clicks (except # anchors)
-// In embed mode, intercept and send postMessage to parent instead of navigating
-document.addEventListener('click', function(e) {
-    const link = e.target.closest('a');
-    if (!link || !link.href || link.href.startsWith('#')) {
-        return;
-    }
+// Display flags a page passes on to the pages it links to; mirrors
+// DISPLAY_FLAG_NAMES and DISPLAY_FLAG_VALUES in app/display_flags.py.
+var DISPLAY_FLAG_NAMES = ['embed', 'narrow', 'chrome'];
 
-    var isInternal = link.hostname === window.location.hostname;
+/**
+ * `url` (a URL object) with this page's display flags added. A flag the URL
+ * already sets itself wins, as in with_display_flags() on the server.
+ */
+function withDisplayFlags(url) {
+    var current = new URLSearchParams(window.location.search);
+    DISPLAY_FLAG_NAMES.forEach(function(name) {
+        var value = current.get(name);
+        if ((value === '0' || value === '1') && !url.searchParams.has(name)) {
+            url.searchParams.set(name, value);
+        }
+    });
+    return url;
+}
+
+/**
+ * The link this click navigates with, or null when the browser should handle
+ * the click itself: a modified or non-primary click (new tab, new window),
+ * a link that opens elsewhere or downloads, a non-web scheme (mailto: etc.),
+ * a jump to an anchor on this same page, or a link HTMX drives.
+ */
+function navigatingLink(e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+        return null;
+    }
+    var link = e.target.closest('a[href]');
+    if (!link) return null;
+    if (link.hasAttribute('download') || (link.target && link.target !== '_self')) return null;
+    if (link.protocol !== 'http:' && link.protocol !== 'https:') return null;
+    if (link.matches('[hx-get], [hx-post], [hx-put], [hx-patch], [hx-delete]')) return null;
+    var samePage = link.origin === window.location.origin &&
+                   link.pathname === window.location.pathname &&
+                   link.search === window.location.search;
+    if (samePage && link.hash) return null;
+    return link;
+}
+
+// Show the spinner for page navigation by link. In embed mode, ask the
+// parent window to navigate instead (pru:navigate); same-site links carry
+// the display flags so the next page stays embedded.
+document.addEventListener('click', function(e) {
+    var link = navigatingLink(e);
+    if (!link) return;
+
+    var isInternal = link.origin === window.location.origin;
 
     if (isEmbedMode()) {
-        // In embed mode - send postMessage to parent instead of navigating
         e.preventDefault();
 
+        var target = isInternal ? withDisplayFlags(new URL(link.href)) : new URL(link.href);
         var message = {
             type: 'pru:navigate',
-            path: isInternal ? link.pathname + link.search : null,
-            url: link.href
+            path: isInternal ? target.pathname + target.search : null,
+            url: target.href
         };
 
         if (!isInternal) {
             message.external = true;
         }
 
+        // '*' because the page does not know which of the allowed embedding
+        // origins (app/csrf.py ALLOWED_EMBED_ORIGINS) its parent is.
         window.parent.postMessage(message, '*');
     } else if (isInternal) {
-        // Normal mode - show spinner for internal links
         showSpinner();
     }
 });
@@ -169,21 +210,8 @@ function setTheme(theme) {
  * Update theme selector UI to show selected state
  */
 function updateThemeSelector(theme) {
-    // Legacy theme options (full row style)
-    const themeOptions = document.querySelectorAll('.theme-option');
-    themeOptions.forEach(function(option) {
-        const input = option.querySelector('input[type="radio"]');
-        if (input && input.value === theme) {
-            option.classList.add('selected');
-            input.checked = true;
-        } else {
-            option.classList.remove('selected');
-            if (input) input.checked = false;
-        }
-    });
-
-    // New palette options (compact horizontal). UI theme options share the
-    // palette-option class for layout but are handled by the UI theme code.
+    // UI theme options share the palette-option class for layout but are
+    // handled by the UI theme code.
     const paletteOptions = document.querySelectorAll('.palette-option:not(.ui-theme-option)');
     paletteOptions.forEach(function(option) {
         const input = option.querySelector('input[type="radio"]');
@@ -201,18 +229,7 @@ function updateThemeSelector(theme) {
  * Initialize theme selector on page load
  */
 function initThemeSelector() {
-    // Legacy theme options
-    const themeOptions = document.querySelectorAll('.theme-option');
-    themeOptions.forEach(function(option) {
-        option.addEventListener('click', function() {
-            const input = this.querySelector('input[type="radio"]');
-            if (input) {
-                setTheme(input.value);
-            }
-        });
-    });
-
-    // New palette options (not the UI theme options, see updateThemeSelector)
+    // Palette options (not the UI theme options, see updateThemeSelector)
     const paletteOptions = document.querySelectorAll('.palette-option:not(.ui-theme-option)');
     paletteOptions.forEach(function(option) {
         option.addEventListener('click', function() {

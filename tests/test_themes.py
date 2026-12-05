@@ -81,6 +81,24 @@ def test_logged_in_users_theme_is_applied_before_first_paint(
     assert 'var uiTheme = "crt"' in html
 
 
+def test_stored_palette_and_tile_style_are_written_as_js_string_literals(
+    client: TestClient, db: Session
+) -> None:
+    # update_theme only stores allow-listed values; this guards the template
+    # itself, so a value that got into the database some other way still
+    # cannot end the string or the script.
+    user = make_user(db, "alice")
+    user.color_palette = "x'</script>"
+    user.tile_style = "lite"
+    db.commit()
+    log_in_as(client, user)
+
+    html = client.get("/auth/account").text
+
+    assert "var theme = \"x\\u0027\\u003c/script\\u003e\"" in html
+    assert 'var tileStyle = "lite"' in html
+
+
 @pytest.mark.parametrize("theme_id", [preset.id for preset in PRESETS])
 def test_update_theme_accepts_and_stores_each_preset(
     client: TestClient, db: Session, theme_id: str

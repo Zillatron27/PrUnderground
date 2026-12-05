@@ -4,7 +4,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 from typing import Optional
 
-from sqlalchemy import case, func
+from sqlalchemy import case
 
 from ..database import get_db
 from ..models import User, Listing, PriceType, ListingType
@@ -12,7 +12,7 @@ from ..fio_client import FIOClient, extract_active_production, extract_storage_l
 from ..fio_cache import fio_cache
 from ..services.material_sync import get_all_materials_from_db, get_material_categories, get_material_category_map
 from ..services.planet_sync import get_all_locations_from_db, get_cx_station_names
-from ..utils import format_price, clean_str
+from ..utils import LISTING_STATUS_ORDER, format_price, clean_str
 from ..services.fio_sync import get_sync_staleness
 from ..services.cx_sync import get_cx_prices_bulk, get_sync_age_string as get_cx_sync_age
 from ..audit import log_audit, AuditAction
@@ -24,29 +24,17 @@ from .auth import get_current_user, require_user
 
 router = APIRouter()
 
-# Stock status as a computed SQL expression for sorting
-# 0 = in stock (or no tracking), 1 = low stock, 2 = out of stock
-STATUS_ORDER = case(
-    (Listing.available_quantity.is_(None), 0),
-    (Listing.available_quantity == 0, 2),
-    (
-        Listing.available_quantity <= func.coalesce(Listing.low_stock_threshold, 10),
-        1,
-    ),
-    else_=0,
-)
-
 # Default sort: available items first, then most recently updated
 DEFAULT_SORT = [("status", "asc"), ("updated", "desc")]
 
 # Valid sortable columns and their SQLAlchemy column references
 SORTABLE_COLUMNS = {
     "material": Listing.material_ticker,
-    "quantity": Listing.available_quantity,
+    "quantity": Listing.effective_quantity,
     "price": Listing.price_value,
     "location": Listing.storage_name,
     "updated": Listing.updated_at,
-    "status": STATUS_ORDER,
+    "status": LISTING_STATUS_ORDER,
 }
 
 

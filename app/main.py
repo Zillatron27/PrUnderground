@@ -254,10 +254,11 @@ async def dashboard_inventory(request: Request, db: Session = Depends(get_db)):
         .all()
     )
 
-    # Build listing_inventory dict for template (actual/reserve/available breakdown)
+    # Build listing_inventory dict for template (actual/reserve/available breakdown).
+    # Only FIO-linked listings have one; the rest show their typed-in quantity.
     listing_inventory = {}
     for listing in user_listings:
-        if listing.available_quantity is not None:
+        if listing.storage_id is not None and listing.available_quantity is not None:
             reserve = listing.reserve_quantity or 0
             actual = listing.available_quantity + reserve
             listing_inventory[listing.id] = {

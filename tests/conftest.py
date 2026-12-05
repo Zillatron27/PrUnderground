@@ -49,7 +49,7 @@ from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.encryption import encrypt_api_key  # noqa: E402
 from app.fio_client import FIOAuthError  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models import User  # noqa: E402
+from app.models import Bundle, BundleItem, Listing, PriceType, User  # noqa: E402
 from app.rate_limit import limiter  # noqa: E402
 from app.routers.auth import sign_session  # noqa: E402
 
@@ -174,6 +174,34 @@ def make_user(db: Session, username: str, api_key: str = "stored-key") -> User:
     db.commit()
     db.refresh(user)
     return user
+
+
+def add_listing(db: Session, user: User, **fields: Any) -> Listing:
+    """Insert a listing for `user`; any column can be given as a keyword."""
+    values: dict[str, Any] = {"material_ticker": "RAT", "price_type": PriceType.CONTACT_ME}
+    values.update(fields)
+    listing = Listing(user_id=user.id, **values)
+    db.add(listing)
+    db.commit()
+    db.refresh(listing)
+    return listing
+
+
+def add_bundle(
+    db: Session, user: User, items: list[tuple[str, int]] | None = None, **fields: Any
+) -> Bundle:
+    """Insert a bundle for `user` with (ticker, quantity) items, default one RAT."""
+    values: dict[str, Any] = {"name": "Starter pack"}
+    values.update(fields)
+    bundle = Bundle(user_id=user.id, **values)
+    bundle.items = [
+        BundleItem(material_ticker=ticker, quantity=quantity)
+        for ticker, quantity in (items or [("RAT", 1)])
+    ]
+    db.add(bundle)
+    db.commit()
+    db.refresh(bundle)
+    return bundle
 
 
 def log_in_as(browser: TestClient, user: User) -> str:

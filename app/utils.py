@@ -3,7 +3,9 @@
 from datetime import datetime
 from typing import Optional
 
-from .models import PriceType
+from sqlalchemy import case, func
+
+from .models import Bundle, BundleStockMode, Listing, PriceType
 
 
 def clean_str(val: Optional[str]) -> Optional[str]:
@@ -70,59 +72,88 @@ def calculate_cx_actual_price(cx_ask: float, offset: float, is_absolute: bool) -
         return cx_ask * (1 + offset / 100)
 
 
-def get_stock_status(listing) -> Optional[str]:
+# Stock status values shared by listings and bundles. None (no status) is not
+# one of them: it means the quantity is unknown and nothing is shown.
+STOCK_OUT = "out"
+STOCK_LOW = "low"
+STOCK_IN = "in_stock"
+
+# A listing with no threshold of its own uses this one.
+DEFAULT_LISTING_LOW_STOCK_THRESHOLD = 10
+
+
+def get_stock_status(listing: Listing) -> Optional[str]:
     """
-    Get stock status from listing's stored available_quantity.
-    Uses listing's low_stock_threshold if set, otherwise defaults to 10.
-    Returns 'out', 'low', or None (ok/no data).
+    Stock status of a listing (domain rule R1).
+
+    Judged on the listing's effective quantity (FIO-derived when linked to a
+    storage, typed-in otherwise; see Listing.effective_quantity):
+    - OUT when it is 0
+    - LOW when it is above 0 and at or below the listing's low-stock threshold
+      (default 10)
+    - IN STOCK when it is above the threshold
+    - no status (None) when it is unknown: no badge, no dot, neutral quantity.
+
+    LISTING_STATUS_ORDER below is the SQL mirror of this function, used for
+    sorting. Change both together.
     """
-    if listing.available_quantity is None:
+    quantity = listing.effective_quantity
+    if quantity is None:
         return None
-    if listing.available_quantity == 0:
-        return "out"
-    threshold = listing.low_stock_threshold if listing.low_stock_threshold is not None else 10
-    if listing.available_quantity <= threshold:
-        return "low"
-    return None
+    if quantity == 0:
+        return STOCK_OUT
+    threshold = (
+        listing.low_stock_threshold
+        if listing.low_stock_threshold is not None
+        else DEFAULT_LISTING_LOW_STOCK_THRESHOLD
+    )
+    if quantity <= threshold:
+        return STOCK_LOW
+    return STOCK_IN
 
 
-def get_bundle_stock_status(bundle) -> Optional[str]:
+# SQL mirror of get_stock_status, as a sort key. Ascending order puts the
+# listings a buyer can act on first: in stock, then low, then those with no
+# status (quantity unknown, so possibly available), then out of stock last.
+LISTING_STATUS_ORDER = case(
+    (Listing.effective_quantity.is_(None), 2),
+    (Listing.effective_quantity == 0, 3),
+    (
+        Listing.effective_quantity
+        <= func.coalesce(Listing.low_stock_threshold, DEFAULT_LISTING_LOW_STOCK_THRESHOLD),
+        1,
+    ),
+    else_=0,
+)
+
+
+def get_bundle_stock_status(bundle: Bundle) -> Optional[str]:
     """
-    Get stock status for a bundle based on its stock mode and threshold.
-    Returns 'out', 'low', or None (ok/no data/no threshold).
+    Stock status of a bundle.
 
-    If low_stock_threshold is None, no low stock check is performed.
+    Only MANUAL (typed-in quantity) and FIO_SYNC (available_quantity, complete
+    sets in the linked storage) bundles have a stock status. UNLIMITED and
+    MADE_TO_ORDER bundles have none; templates show their own badges.
+
+    Where bundles overlap with listings (rule R1) they agree: 0 is OUT and an
+    unknown quantity (None) has no status. Unlike listings, a bundle with no
+    low-stock threshold set gets no LOW check, so any quantity above 0 is
+    IN STOCK.
     """
-    from .models import BundleStockMode
-
-    # No threshold set means no stock checking
-    if bundle.low_stock_threshold is None:
-        # Still check for out-of-stock in applicable modes
-        if bundle.stock_mode == BundleStockMode.MANUAL:
-            if bundle.quantity is not None and bundle.quantity == 0:
-                return "out"
-        elif bundle.stock_mode == BundleStockMode.FIO_SYNC:
-            if bundle.available_quantity is not None and bundle.available_quantity == 0:
-                return "out"
-        return None
-
-    # Get the relevant quantity based on stock mode
-    qty = None
     if bundle.stock_mode == BundleStockMode.MANUAL:
-        qty = bundle.quantity
+        quantity = bundle.quantity
     elif bundle.stock_mode == BundleStockMode.FIO_SYNC:
-        qty = bundle.available_quantity
-    elif bundle.stock_mode in (BundleStockMode.UNLIMITED, BundleStockMode.MADE_TO_ORDER):
-        # These modes don't have stock limits
+        quantity = bundle.available_quantity
+    else:
         return None
 
-    if qty is None:
+    if quantity is None:
         return None
-    if qty == 0:
-        return "out"
-    if qty <= bundle.low_stock_threshold:
-        return "low"
-    return None
+    if quantity == 0:
+        return STOCK_OUT
+    if bundle.low_stock_threshold is not None and quantity <= bundle.low_stock_threshold:
+        return STOCK_LOW
+    return STOCK_IN
 
 
 def is_sync_stale(user, hours: int = 24) -> bool:

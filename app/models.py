@@ -1,6 +1,9 @@
 from datetime import datetime, date
+from typing import Optional
+
 from sqlalchemy import (
     Boolean,
+    case,
     Column,
     Date,
     Integer,
@@ -12,7 +15,9 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import relationship
+from sqlalchemy.sql.elements import ColumnElement
 import enum
 
 from .database import Base
@@ -119,6 +124,27 @@ class Listing(Base):
     low_stock_threshold = Column(Integer, nullable=True, default=10)  # Custom low stock threshold
 
     user = relationship("User", back_populates="listings")
+
+    @hybrid_property
+    def effective_quantity(self) -> Optional[int]:
+        """
+        The quantity a listing's stock status is judged on (domain rule R1).
+
+        A listing linked to a FIO storage (storage_id set) is judged on the
+        FIO-derived available_quantity; an unlinked listing on its typed-in
+        quantity. None means the quantity is unknown, and then the listing has
+        no stock status at all. The SQL form below is the same rule for sorting.
+        """
+        return self.available_quantity if self.storage_id is not None else self.quantity
+
+    @effective_quantity.inplace.expression
+    @classmethod
+    def _effective_quantity_expression(cls) -> ColumnElement[Optional[int]]:
+        """SQL mirror of effective_quantity above; keep the two identical."""
+        return case(
+            (cls.storage_id.is_not(None), cls.available_quantity),
+            else_=cls.quantity,
+        )
 
 
 class Bundle(Base):

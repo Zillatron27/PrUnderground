@@ -1913,6 +1913,14 @@ html.force-desktop .nav-links {
         font-size: 9px;
     }
 
+    /* Tables with the width for it keep their text at 11px, the smallest
+       size that stays readable, header labels included. Each was measured to
+       fit without overflow at 400px and in the embed. */
+    #listings-table,
+    #listings-table th {
+        font-size: 11px;
+    }
+
     /* Override min-width on qty-cell for narrow */
     .qty-cell {
         min-width: 0;

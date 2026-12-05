@@ -2201,9 +2201,9 @@ html.force-desktop .nav-links {
         width: auto;
     }
 
-    /* Ticker compact */
+    /* Ticker compact, at the 11px floor for table text */
     .ticker {
-        font-size: 10px;
+        font-size: 11px;
     }
 }
 

@@ -78,6 +78,11 @@ app = FastAPI(
     description="Community trade coordination for Prosperous Universe",
     version=__version__,
     lifespan=lifespan,
+    # The generated docs list every internal route, including admin ones.
+    # Nothing here is a public API yet, so they are not published.
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
 )
 
 # Trust proxy headers from Cloudflare tunnel for correct HTTPS redirects

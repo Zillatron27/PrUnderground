@@ -66,6 +66,14 @@ class FakeFIOState:
         self.key_owners: dict[str, str] = {}
         self.user_infos: dict[str, dict[str, Any] | None] = {}
         self.calls: list[tuple[str, ...]] = []
+        # Per-username data the user data endpoints return (default: none).
+        self.storages: dict[str, list[dict[str, Any]]] = {}
+        self.sites: dict[str, list[dict[str, Any]]] = {}
+        self.warehouses: dict[str, list[dict[str, Any]]] = {}
+        self.production: dict[str, list[dict[str, Any]]] = {}
+        # When set, every user data endpoint raises this, as an unreachable
+        # or failing FIO would.
+        self.data_error: Exception | None = None
 
     def register_key(self, api_key: str, owner: str) -> None:
         self.key_owners[api_key] = owner
@@ -93,8 +101,47 @@ class FakeFIOClient:
             username, {"CompanyCode": "TEST", "CompanyName": "Test Co"}
         )
 
+    def _user_data(
+        self, name: str, username: str, source: dict[str, list[dict[str, Any]]]
+    ) -> list[dict[str, Any]]:
+        self._state.calls.append((name, username))
+        if self._state.data_error is not None:
+            raise self._state.data_error
+        return source.get(username, [])
+
+    async def get_user_storage(self, username: str) -> list[dict[str, Any]]:
+        return self._user_data("get_user_storage", username, self._state.storages)
+
+    async def get_user_sites(self, username: str) -> list[dict[str, Any]]:
+        return self._user_data("get_user_sites", username, self._state.sites)
+
+    async def get_user_warehouses(self, username: str) -> list[dict[str, Any]]:
+        return self._user_data("get_user_warehouses", username, self._state.warehouses)
+
+    async def get_user_production(self, username: str) -> list[dict[str, Any]]:
+        return self._user_data("get_user_production", username, self._state.production)
+
     async def close(self) -> None:
         self._state.calls.append(("close",))
+
+
+def fio_storage(
+    addressable_id: str,
+    items: list[tuple[str, int, str]],
+    storage_type: str = "STORE",
+    name: str | None = None,
+) -> dict[str, Any]:
+    """A /storage/{username} entry with (ticker, amount, item Type) items."""
+    return {
+        "AddressableId": addressable_id,
+        "StorageId": f"storage-of-{addressable_id}",
+        "Name": name,
+        "Type": storage_type,
+        "StorageItems": [
+            {"MaterialTicker": ticker, "MaterialAmount": amount, "Type": item_type}
+            for ticker, amount, item_type in items
+        ],
+    }
 
 
 @pytest.fixture(autouse=True)

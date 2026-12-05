@@ -4,6 +4,9 @@ import httpx
 
 FIO_API_BASE = os.getenv("FIO_API_BASE", "https://rest.fnar.net")
 
+# The StorageItem Type of ordinary stock, as opposed to BLOCKED or SHIPMENT.
+SELLABLE_STORAGE_ITEM_TYPE = "INVENTORY"
+
 
 class FIOClient:
     """Client for interacting with the FIO API."""
@@ -245,9 +248,14 @@ def extract_storage_locations(
         # Check if this is a CX station
         is_cx = name in cx_station_names
 
-        # Extract items
+        # Only real inventory counts as stock (domain rule R5). FIO's
+        # StorageItem Type is INVENTORY, BLOCKED (blocked/reserved space) or
+        # SHIPMENT (an in-transit shipment package); the last two are not
+        # sellable stock. An item without a Type is not counted either.
         items = {}
         for item in storage.get("StorageItems", []):
+            if item.get("Type") != SELLABLE_STORAGE_ITEM_TYPE:
+                continue
             ticker = item.get("MaterialTicker")
             amount = item.get("MaterialAmount", 0)
             if ticker:

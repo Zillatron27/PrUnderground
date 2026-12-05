@@ -26,10 +26,11 @@ PLANET_TTL_DAYS = 14
 # CX Station data (not in planet API, manually defined)
 CX_STATION_DATA = [
     {"name": "Moria Station", "natural_id": "NC1", "system_name": "Hortus"},
-    {"name": "Benten Station", "natural_id": "NC2", "system_name": "Benten"},
+    {"name": "Hubur Station", "natural_id": "NC2", "system_name": "Hubur"},
+    {"name": "Benten Station", "natural_id": "CI1", "system_name": "Benten"},
+    {"name": "Arclight Station", "natural_id": "CI2", "system_name": "Arclight"},
     {"name": "Hortus Station", "natural_id": "IC1", "system_name": "Hortus"},
-    {"name": "Arclight Station", "natural_id": "CI1", "system_name": "Arclight"},
-    {"name": "Antares Station", "natural_id": "AI1", "system_name": "Antares"},
+    {"name": "Antares Station", "natural_id": "AI1", "system_name": "Antares"}
 ]
 
 

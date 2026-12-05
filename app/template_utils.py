@@ -91,6 +91,7 @@ CX_ABBREVIATIONS = {
     "Benten Station": "BEN",
     "Hortus Station": "HRT",
     "Arclight Station": "ARC",
+    "Hubur Station": "HUB"
 }
 
 

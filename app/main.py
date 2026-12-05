@@ -90,9 +90,8 @@ app = FastAPI(
 # Trust proxy headers from Cloudflare tunnel for correct HTTPS redirects
 app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=["*"])
 
-# Make version and helpers available to all templates
+# Make the version available to all templates (the helpers are registered in template_utils)
 templates.env.globals["app_version"] = __version__
-templates.env.globals["get_sync_staleness"] = get_sync_staleness
 
 # Attach rate limiter to app
 app.state.limiter = limiter

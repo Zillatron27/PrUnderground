@@ -69,7 +69,9 @@ class ThemePreset:
     tokens: ThemeTokens
 
 
-# PrUn — PrUnderground's own colours, the default.
+# PrUn — PrUnderground's own colours, the default. Tertiary text, out of
+# stock, made to order and error keep their hue at the least lightness that
+# reads at 4.5:1 on bg-primary and bg-secondary (WCAG AA).
 PRUN = ThemeTokens(
     bg_primary="#0d0d15",
     bg_secondary="#1a1a28",
@@ -80,19 +82,19 @@ PRUN = ThemeTokens(
     border_strong="#4a4a60",
     text_primary="#e0e0e8",
     text_secondary="#a0a0b0",
-    text_tertiary="#606070",
+    text_tertiary="#828294",
     text_inverse="#0d0d15",
     accent_primary="#40c8c8",
     accent_brand="#f0b830",
     accent_brand_hover="#d4a028",
     status_ok="#40c040",
     status_low="#e67e22",
-    status_out="#d9534f",
-    status_mto="#a050c0",
+    status_out="#da5854",
+    status_mto="#ac67c8",
     status_unlimited="#40c8c8",
     color_success="#40c040",
     color_warning="#e08030",
-    color_error="#e04040",
+    color_error="#e35050",
     color_error_hover="#c03030",
     color_info="#40c8c8",
     listing_special="#5cb85c",
@@ -248,12 +250,18 @@ STATUS_OKABE_ITO = status_and_feedback(
 
 # DryDock and CRT muted text is APXM's lifted by the least lightness that
 # reads at 4.5:1 on bg-tertiary, a surface APXM does not have
-# (DryDock #8a8a8a -> #8c8c8c, CRT #5f9f5f -> #61a161).
+# (DryDock #8a8a8a -> #8c8c8c, CRT #5f9f5f -> #61a161). Their surfaces are
+# also a touch lighter than PrUn's, so PrUn's purple is lifted the same way
+# to read on them.
 DRYDOCK = build_preset_tokens(
-    apxm_core("#0a0a0a", "#1c1c1c", "#363636", "#e0e0e0", "#8c8c8c", "#ff8c00") | STATUS_STANDARD
+    apxm_core("#0a0a0a", "#1c1c1c", "#363636", "#e0e0e0", "#8c8c8c", "#ff8c00")
+    | STATUS_STANDARD
+    | {"status_mto": "#ac68c8"}
 )
 CRT = build_preset_tokens(
-    apxm_core("#050a05", "#102610", "#1f4a1f", "#ccffcc", "#61a161", "#33ff33") | STATUS_STANDARD
+    apxm_core("#050a05", "#102610", "#1f4a1f", "#ccffcc", "#61a161", "#33ff33")
+    | STATUS_STANDARD
+    | {"status_mto": "#b06eca"}
 )
 VIVID = build_preset_tokens(
     apxm_core("#08080f", "#18182a", "#2c2c4a", "#f0f0f0", "#9090b0", "#ff6644") | STATUS_STANDARD

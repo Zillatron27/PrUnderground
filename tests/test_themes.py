@@ -126,3 +126,63 @@ def test_account_page_has_one_labelled_radio_per_preset(client: TestClient, db: 
     assert values == [preset.id for preset in PRESETS]
     for preset in PRESETS:
         assert f'<span class="palette-name">{preset.name}</span>' in html
+
+
+# --- Contrast -----------------------------------------------------------------
+#
+# WCAG 2.x AA for normal text (4.5:1) in every preset. Almost all of the
+# site's text is 11-14px, so no large-text exemption applies. Computed here
+# rather than with app.themes.contrast_ratio so the test does not trust the
+# code it checks.
+#
+# No assertion is made for --border-medium as a component boundary (3:1):
+# inputs are bounded by their --bg-tertiary fill and --border-subtle, never by
+# --border-medium alone.
+
+AA_TEXT = 4.5
+
+
+def _luminance(colour: str) -> float:
+    channels = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _contrast(first: str, second: str) -> float:
+    high, low = sorted((_luminance(first), _luminance(second)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+STATUS_AND_FEEDBACK = [
+    "status_ok",
+    "status_low",
+    "status_out",
+    "status_mto",
+    "status_unlimited",
+    "color_success",
+    "color_warning",
+    "color_error",
+    "color_info",
+]
+
+# (text token, background token): every pair the site paints text with.
+TEXT_PAIRS = (
+    [(text, bg) for text in ("text_primary", "text_secondary") for bg in ("bg_primary", "bg_secondary", "bg_tertiary")]
+    + [("text_tertiary", bg) for bg in ("bg_primary", "bg_secondary")]
+    + [(colour, bg) for colour in STATUS_AND_FEEDBACK for bg in ("bg_primary", "bg_secondary")]
+    + [("accent_primary", bg) for bg in ("bg_primary", "bg_secondary")]
+    + [("text_inverse", "accent_primary")]
+)
+
+
+def test_contrast_reference_values() -> None:
+    assert _contrast("#ffffff", "#000000") == pytest.approx(21.0)
+    assert _contrast("#777777", "#ffffff") == pytest.approx(4.48, abs=0.01)
+
+
+@pytest.mark.parametrize("preset", PRESETS, ids=lambda preset: preset.id)
+@pytest.mark.parametrize("text, background", TEXT_PAIRS, ids=lambda pair: str(pair))
+def test_text_reads_at_wcag_aa(preset, text: str, background: str) -> None:
+    fg, bg = getattr(preset.tokens, text), getattr(preset.tokens, background)
+    ratio = _contrast(fg, bg)
+    assert ratio >= AA_TEXT, f"{preset.id}: {text} {fg} on {background} {bg} is {ratio:.2f}:1"

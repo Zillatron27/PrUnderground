@@ -63,39 +63,6 @@ class User(Base):
 
     listings = relationship("Listing", back_populates="user", cascade="all, delete-orphan")
     bundles = relationship("Bundle", back_populates="user", cascade="all, delete-orphan")
-    community_memberships = relationship(
-        "CommunityMembership", back_populates="user", cascade="all, delete-orphan"
-    )
-
-
-# --- Future: Multi-community support (roadmap item) ---
-
-
-class Community(Base):
-    __tablename__ = "communities"
-
-    id = Column(Integer, primary_key=True, index=True)
-    name = Column(String(50), unique=True, nullable=False)
-    slug = Column(String(50), unique=True, nullable=False, index=True)
-    discord_guild_id = Column(String(50), unique=True, nullable=True)
-    discord_channel_id = Column(String(50), nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-
-    memberships = relationship(
-        "CommunityMembership", back_populates="community", cascade="all, delete-orphan"
-    )
-
-
-class CommunityMembership(Base):
-    __tablename__ = "community_memberships"
-
-    id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    community_id = Column(Integer, ForeignKey("communities.id"), nullable=False)
-    joined_at = Column(DateTime, default=datetime.utcnow)
-
-    user = relationship("User", back_populates="community_memberships")
-    community = relationship("Community", back_populates="memberships")
 
 
 class Listing(Base):

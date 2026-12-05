@@ -7,7 +7,7 @@ from typing import Optional
 from sqlalchemy import case
 
 from ..database import get_db
-from ..models import User, Listing, PriceType, ListingType
+from ..models import Bundle, User, Listing, PriceType, ListingType
 from ..services.fio_lookup import load_production_suggestions, load_storage_locations
 from ..services.material_sync import get_all_materials_from_db, get_material_categories, get_material_category_map
 from ..services.planet_sync import get_all_locations_from_db
@@ -228,9 +228,22 @@ async def get_suggestions_datalist(request: Request, db: Session = Depends(get_d
 async def render_storages_select(
     request: Request, user: User, db: Session, selected: Optional[str]
 ) -> HTMLResponse:
-    """The storage dropdown options, shared by the listing and bundle forms."""
+    """
+    The storage dropdown options, shared by the listing and bundle forms.
+
+    A failed FIO lookup must not unlink anything (domain rule R3). Saving the
+    form stores whatever option is selected, so when the currently linked
+    storage (`selected`) is not among the options FIO gave us, because FIO
+    could not be reached or no longer lists it, it is still offered as the
+    selected option, built from the id and name already stored on the
+    user's listing or bundle.
+    """
     lookup = await load_storage_locations(user, db)
     storages = [s for s in (lookup.data or []) if s["type"] in ("WAREHOUSE_STORE", "STORE")]
+
+    saved_storage = None
+    if selected and selected not in {s["addressable_id"] for s in storages}:
+        saved_storage = {"id": selected, "name": stored_storage_name(db, user, selected)}
 
     return templates.TemplateResponse(
         "partials/storages_select.html",
@@ -238,11 +251,26 @@ async def render_storages_select(
             "request": request,
             "storages": storages,
             "selected": selected,
+            "saved_storage": saved_storage,
             "has_fio_key": bool(user.fio_api_key),
             "fio_unavailable": lookup.unavailable,
             "stale_since": lookup.stale_since,
         },
     )
+
+
+def stored_storage_name(db: Session, user: User, storage_id: str) -> Optional[str]:
+    """The name stored with this storage on one of the user's own listings or bundles."""
+    for model in (Listing, Bundle):
+        name = (
+            db.query(model.storage_name)
+            .filter(model.user_id == user.id, model.storage_id == storage_id, model.storage_name.is_not(None))
+            .limit(1)
+            .scalar()
+        )
+        if name:
+            return name
+    return None
 
 
 @router.get("/api/storages", response_class=HTMLResponse)

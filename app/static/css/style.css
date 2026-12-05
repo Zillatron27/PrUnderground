@@ -2419,6 +2419,20 @@ html.force-desktop .nav-links {
     border-right-color: var(--text-inverse);
 }
 
+/* Reduced motion: when the system asks for less motion, spinners stand still
+   and state changes (menus, hovers, the filter drawer) happen at once. A
+   still spinner keeps its arcs, so it still reads as "loading", and every
+   loading state is also shown by text or a class change: nothing waits for
+   an animation or transition to end. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
 /* ========================================
    About Page
    ======================================== */

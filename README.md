@@ -43,7 +43,7 @@ You *can* run it just for yourself as a personal storefront, but the real value 
 
 ### Prerequisites
 
-- Python 3.10+
+- Python 3.12+
 - A [FIO](https://fio.fnar.net/) account with API key (users need this to log in, not required for hosting)
 
 ### Installation

@@ -159,7 +159,7 @@ class Bundle(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     name = Column(String(100), nullable=False)
     description = Column(Text, nullable=True)
-    quantity = Column(Integer, nullable=True)  # How many bundles available (None = unlimited)
+    quantity = Column(Integer, nullable=True)  # How many bundles available (None = not stated; "unlimited" is a stock_mode)
     price = Column(Float, nullable=True)  # Total bundle price (None = contact me)
     currency = Column(String(10), nullable=True)  # AIC, CIS, NCC, ICA
     location = Column(String(50), nullable=True)  # Pickup location

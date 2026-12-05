@@ -6,11 +6,14 @@ import. Zero stock and blank quantities stay valid: the app allows saves and
 shows honest state.
 """
 
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.models import Bundle, Listing, PriceType, User
+from app.schemas import VALID_EXCHANGES
 
 from .conftest import add_bundle, add_listing, log_in_as, make_user, post_form
 
@@ -161,3 +164,24 @@ def test_bundle_honest_states_still_save(
 
     assert response.status_code == 303
     assert db.query(Bundle).count() == 1
+
+
+def test_listing_form_offers_exactly_the_exchanges_validation_accepts(
+    client: TestClient, db: Session
+) -> None:
+    # The dropdown is written out in the template; this keeps it from drifting
+    # away from the codes the server will accept.
+    owner = make_user(db, "seller")
+    log_in_as(client, owner)
+
+    page = client.get("/listings/new").text
+    select_start = page.index('id="price_exchange"')
+    select_html = page[select_start : page.index("</select>", select_start)]
+    offered = set(re.findall(r'<option value="([A-Z0-9]+)"', select_html))
+
+    assert offered == set(VALID_EXCHANGES)
+
+
+def test_generated_api_docs_are_not_published(client: TestClient) -> None:
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert client.get(path).status_code == 404

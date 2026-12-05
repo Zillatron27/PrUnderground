@@ -56,6 +56,67 @@ a:hover {
     text-decoration: underline;
 }
 
+/* Links inside running text (paragraphs, list items, the footer line) are
+   underlined: their accent colour alone is under 3:1 against the text
+   around them, so colour would be the only thing marking them as links. */
+p a:not(.btn),
+li a:not(.btn) {
+    text-decoration: underline;
+}
+
+/* Keyboard focus: every focusable element gets a ring in the interactive
+   accent, which has at least 3:1 against every surface in every preset
+   (tests/test_themes.py). :focus-visible leaves mouse clicks on buttons and
+   links without a ring. Outlines take no layout space. */
+:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
+/* ========================================
+   Screen reader text
+   In the accessibility tree, not on screen, and takes no layout space.
+   ======================================== */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* ========================================
+   Skip link
+   The first thing Tab reaches: jumps past the navigation to the page's
+   content. Kept above the top edge until it has focus, so it takes no space.
+   ======================================== */
+.skip-link {
+    position: absolute;
+    top: var(--space-sm);
+    left: var(--space-sm);
+    z-index: 2000;
+    padding: var(--space-sm) var(--space-md);
+    background: var(--bg-secondary);
+    border: 1px solid var(--accent-primary);
+    color: var(--accent-primary);
+    font-size: var(--text-sm);
+    transform: translateY(-200%);
+}
+
+.skip-link:focus {
+    transform: none;
+}
+
+/* <main> takes focus only as the skip link's target; it is not a control,
+   so it gets no focus ring. */
+main:focus {
+    outline: none;
+}
+
 /* ========================================
    Navbar
    ======================================== */
@@ -154,17 +215,19 @@ body.loading #global-spinner::after {
 }
 
 /* ----------------------------------------
-   Hamburger Menu (CSS-only)
+   Hamburger Menu
+   A button whose aria-expanded (set by app.js) opens the menu in the
+   narrow layouts. The collapsed menu is visibility: hidden as well as zero
+   height, so its links are out of the Tab order until it opens; visibility
+   waits for the closing transition to finish.
    ---------------------------------------- */
-.nav-toggle-input {
-    display: none;
-}
-
-.nav-toggle-label {
+.nav-toggle {
     display: none;
     cursor: pointer;
     padding: var(--space-sm);
     z-index: 100;
+    background: none;
+    border: none;
 }
 
 .hamburger-icon {
@@ -196,15 +259,15 @@ body.loading #global-spinner::after {
 }
 
 /* Hamburger animation when open */
-.nav-toggle-input:checked + .nav-toggle-label .hamburger-icon {
+.nav-toggle[aria-expanded="true"] .hamburger-icon {
     background: transparent;
 }
 
-.nav-toggle-input:checked + .nav-toggle-label .hamburger-icon::before {
+.nav-toggle[aria-expanded="true"] .hamburger-icon::before {
     transform: rotate(45deg) translate(5px, 5px);
 }
 
-.nav-toggle-input:checked + .nav-toggle-label .hamburger-icon::after {
+.nav-toggle[aria-expanded="true"] .hamburger-icon::after {
     transform: rotate(-45deg) translate(5px, -5px);
 }
 
@@ -265,13 +328,15 @@ body.loading #global-spinner::after {
     border-color: var(--border-strong);
 }
 
+/* A darker fill than the error colour, so the light text reads (themes.py
+   rule_tokens). */
 .btn-danger {
-    background: var(--color-error);
+    background: var(--danger-fill);
     color: var(--text-primary);
 }
 
 .btn-danger:hover {
-    background: var(--color-error-hover);
+    background: var(--danger-fill-hover);
 }
 
 .btn-sm {
@@ -316,7 +381,7 @@ body.loading #global-spinner::after {
     width: 100%;
     padding: var(--space-sm) var(--space-sm);
     background: var(--bg-tertiary);
-    border: 1px solid var(--border-subtle);
+    border: 1px solid var(--border-input);
     color: var(--text-primary);
     font-size: var(--text-base);
     font-family: var(--font-primary);
@@ -325,7 +390,6 @@ body.loading #global-spinner::after {
 .form-group input:focus,
 .form-group select:focus,
 .form-group textarea:focus {
-    outline: none;
     border-color: var(--accent-primary);
 }
 
@@ -422,6 +486,21 @@ table tbody tr:hover {
 
 .listings-table th.sortable:hover {
     background: var(--bg-highlight);
+}
+
+/* The header's label is a button for keyboard sorting, drawn exactly like
+   the plain header text it replaced. */
+.sort-button {
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    text-align: inherit;
+    cursor: pointer;
 }
 
 .sort-indicator {
@@ -551,6 +630,8 @@ table tbody tr:hover {
 
 /* ========================================
    Badges
+   Text uses the badge-text tokens, lifted to read on the badge's own tint
+   (themes.py rule_tokens); the tint and border keep the badge colour.
    ======================================== */
 .badge {
     display: inline-block;
@@ -563,19 +644,19 @@ table tbody tr:hover {
 
 .badge-standing {
     background: color-mix(in srgb, var(--color-info) 15%, transparent);
-    color: var(--color-info);
+    color: var(--badge-text-info);
     border: 1px solid color-mix(in srgb, var(--color-info) 30%, transparent);
 }
 
 .badge-special {
     background: color-mix(in srgb, var(--listing-special) 15%, transparent);
-    color: var(--listing-special);
+    color: var(--badge-text-special);
     border: 1px solid color-mix(in srgb, var(--listing-special) 30%, transparent);
 }
 
 .badge-expired {
     background: color-mix(in srgb, var(--status-out) 15%, transparent);
-    color: var(--status-out);
+    color: var(--badge-text-out);
     border: 1px solid color-mix(in srgb, var(--status-out) 30%, transparent);
 }
 
@@ -661,7 +742,7 @@ table tbody tr:hover {
     border: 1px solid var(--border-subtle);
 }
 
-.feature h3 {
+.feature h2 {
     font-size: var(--text-sm);
     font-weight: 600;
     text-transform: uppercase;
@@ -854,7 +935,6 @@ table tbody tr:hover {
 }
 
 .discord-preview:focus {
-    outline: none;
     border-color: var(--accent-primary);
 }
 
@@ -1019,6 +1099,12 @@ table tbody tr:hover {
     overflow-y: auto;
 }
 
+/* The dashboard's Discord text is an editable field; the account page's
+   preview with the same class is not. */
+textarea.discord-preview {
+    border-color: var(--border-input);
+}
+
 .discord-preview-content {
     color: var(--text-secondary);
     white-space: pre-wrap;
@@ -1168,7 +1254,7 @@ table tbody tr:hover {
     flex: 1;
     padding: var(--space-sm);
     background: var(--bg-tertiary);
-    border: 1px solid var(--border-subtle);
+    border: 1px solid var(--border-input);
     color: var(--text-primary);
     font-size: var(--text-base);
 }
@@ -1192,14 +1278,13 @@ table tbody tr:hover {
 .filter-group input {
     padding: var(--space-sm);
     background: var(--bg-tertiary);
-    border: 1px solid var(--border-subtle);
+    border: 1px solid var(--border-input);
     color: var(--text-primary);
     font-size: var(--text-base);
 }
 
 .filter-group select:focus,
 .filter-group input:focus {
-    outline: none;
     border-color: var(--accent-primary);
 }
 
@@ -1296,20 +1381,23 @@ table tbody tr:hover {
     margin-top: var(--space-xs);
 }
 
-/* Qty value colors (browse/profile pages) */
+/* Qty value colors (browse/profile pages). The status tokens, the same
+   colours as the status dots and badges. */
 .qty-value.qty-ok {
     color: var(--status-ok);
 }
 
 .qty-value.qty-low {
-    color: var(--color-warning);
+    color: var(--status-low);
 }
 
 .qty-value.qty-out {
-    color: var(--color-error);
+    color: var(--status-out);
 }
 
+/* 11px rather than <small>'s default, which came out at 10px */
 .inventory-detail {
+    font-size: var(--text-xs);
     font-weight: normal;
     color: var(--text-secondary);
     margin-left: var(--space-xs);
@@ -1386,7 +1474,7 @@ html.force-narrow .container {
     padding: var(--space-sm);
 }
 
-html.force-narrow .nav-toggle-label {
+html.force-narrow .nav-toggle {
     display: flex;
 }
 
@@ -1401,12 +1489,14 @@ html.force-narrow .nav-links {
     padding: 0;
     max-height: 0;
     overflow: hidden;
-    transition: max-height 0.3s ease, padding 0.3s ease;
+    visibility: hidden;
+    transition: max-height 0.3s ease, padding 0.3s ease, visibility 0.3s;
 }
 
-html.force-narrow .nav-toggle-input:checked ~ .nav-links {
+html.force-narrow .nav-toggle[aria-expanded="true"] ~ .nav-links {
     max-height: 300px;
     padding: var(--space-sm) 0;
+    visibility: visible;
 }
 
 html.force-narrow .nav-links a {
@@ -1433,7 +1523,7 @@ html.no-chrome .nav-logo {
 }
 
 /* Force desktop mode (?embed=0) */
-html.force-desktop .nav-toggle-label {
+html.force-desktop .nav-toggle {
     display: none !important;
 }
 
@@ -1444,6 +1534,7 @@ html.force-desktop .nav-links {
     background: transparent !important;
     border: none !important;
     padding: 0 !important;
+    visibility: visible !important;
 }
 
 /* ----------------------------------------
@@ -1472,7 +1563,7 @@ html.force-desktop .nav-links {
    ---------------------------------------- */
 @media (max-width: 723px) {
     /* Show hamburger menu */
-    .nav-toggle-label {
+    .nav-toggle {
         display: flex;
         align-items: center;
     }
@@ -1492,13 +1583,15 @@ html.force-desktop .nav-links {
         padding: 0;
         max-height: 0;
         overflow: hidden;
-        transition: max-height 0.3s ease, padding 0.3s ease;
+        visibility: hidden;
+        transition: max-height 0.3s ease, padding 0.3s ease, visibility 0.3s;
         z-index: 50;
     }
 
-    .nav-toggle-input:checked ~ .nav-links {
+    .nav-toggle[aria-expanded="true"] ~ .nav-links {
         max-height: 300px;
         padding: var(--space-sm) 0;
+        visibility: visible;
     }
 
     .nav-links a {
@@ -1822,6 +1915,51 @@ html.force-desktop .nav-links {
         font-size: 9px;
     }
 
+    /* Tables with the width for it keep their text at 11px, the smallest
+       size that stays readable, header labels included. Each was measured to
+       fit without overflow at 400px and in the embed. */
+    #listings-table,
+    #listings-table th,
+    #bundles-table,
+    #bundles-table th,
+    #bundles-table .btn-sm,
+    .profile-listings .listings-table,
+    .profile-listings .listings-table th,
+    .profile-listings .badge,
+    .profile-bundles .listings-table,
+    .profile-bundles .listings-table th,
+    .profile-bundles .btn-sm,
+    .my-bundles .listings-table,
+    .my-bundles .listings-table th:not(.col-actions),
+    .my-bundles .btn-sm,
+    .my-bundles .badge {
+        font-size: 11px;
+    }
+
+    /* The dashboard's bundles table needs its width back for that: 2px cell
+       padding instead of 4px, except either side of the quantity's status
+       mark, and narrower padding inside its buttons and badges. */
+    .my-bundles .listings-table th,
+    .my-bundles .listings-table td {
+        padding: 2px;
+    }
+
+    .my-bundles .listings-table .col-name {
+        padding-right: 4px;
+    }
+
+    .my-bundles .listings-table .col-quantity {
+        padding-left: 4px;
+    }
+
+    .my-bundles .btn-sm {
+        padding: 2px 4px;
+    }
+
+    .my-bundles .badge {
+        padding: 1px 3px;
+    }
+
     /* Override min-width on qty-cell for narrow */
     .qty-cell {
         min-width: 0;
@@ -2063,9 +2201,9 @@ html.force-desktop .nav-links {
         width: auto;
     }
 
-    /* Ticker compact */
+    /* Ticker compact, at the 11px floor for table text */
     .ticker {
-        font-size: 10px;
+        font-size: 11px;
     }
 }
 
@@ -2419,6 +2557,20 @@ html.force-desktop .nav-links {
     border-right-color: var(--text-inverse);
 }
 
+/* Reduced motion: when the system asks for less motion, spinners stand still
+   and state changes (menus, hovers, the filter drawer) happen at once. A
+   still spinner keeps its arcs, so it still reads as "loading", and every
+   loading state is also shown by text or a class change: nothing waits for
+   an animation or transition to end. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
 /* ========================================
    About Page
    ======================================== */
@@ -2431,7 +2583,7 @@ html.force-desktop .nav-links {
 .about-page .credits-section {
     margin-top: var(--space-xl);
     padding-top: var(--space-lg);
-    border-top: 1px solid var(--border-color);
+    border-top: 1px solid var(--border-subtle);
 }
 
 /* ========================================
@@ -2483,7 +2635,7 @@ html.force-desktop .nav-links {
     width: 100%;
     padding: var(--space-sm);
     background: var(--bg-tertiary);
-    border: 1px solid var(--border-subtle);
+    border: 1px solid var(--border-input);
     border-radius: var(--radius-sm);
     color: var(--text-primary);
     font-size: var(--text-sm);
@@ -2507,7 +2659,7 @@ html.force-desktop .nav-links {
     width: 100%;
     padding: var(--space-sm);
     background: var(--bg-tertiary);
-    border: 1px solid var(--border-subtle);
+    border: 1px solid var(--border-input);
     border-radius: var(--radius-sm);
     color: var(--text-primary);
     font-size: var(--text-sm);
@@ -3177,7 +3329,8 @@ html.force-desktop .nav-links {
    Status Badges and Dots (Feature 1)
    ======================================== */
 
-/* Status badge - full text for wide view */
+/* Status badge - full text for wide view. Text uses the badge-text tokens,
+   lifted to read on the badge's own tint (themes.py rule_tokens). */
 .status-badge {
     display: inline-block;
     padding: 2px 6px;
@@ -3190,61 +3343,69 @@ html.force-desktop .nav-links {
 
 .status-badge.instock {
     background: color-mix(in srgb, var(--status-ok) 15%, transparent);
-    color: var(--status-ok);
+    color: var(--badge-text-ok);
     border: 1px solid color-mix(in srgb, var(--status-ok) 30%, transparent);
 }
 
 .status-badge.low {
     background: color-mix(in srgb, var(--status-low) 15%, transparent);
-    color: var(--status-low);
+    color: var(--badge-text-low);
     border: 1px solid color-mix(in srgb, var(--status-low) 30%, transparent);
 }
 
 .status-badge.out {
     background: color-mix(in srgb, var(--status-out) 15%, transparent);
-    color: var(--status-out);
+    color: var(--badge-text-out);
     border: 1px solid color-mix(in srgb, var(--status-out) 30%, transparent);
 }
 
 .status-badge.mto {
     background: color-mix(in srgb, var(--status-mto) 15%, transparent);
-    color: var(--status-mto);
+    color: var(--badge-text-mto);
     border: 1px solid color-mix(in srgb, var(--status-mto) 30%, transparent);
 }
 
 .status-badge.unlimited {
     background: color-mix(in srgb, var(--status-unlimited) 15%, transparent);
-    color: var(--status-unlimited);
+    color: var(--badge-text-unlimited);
     border: 1px solid color-mix(in srgb, var(--status-unlimited) 30%, transparent);
     font-size: var(--text-lg);
 }
 
-/* Status dot - compact for medium view */
+/* Status dot - compact for medium view. Each status has its own shape as
+   well as its colour, so it can be told apart without colour (colour
+   blindness, greyscale): in stock a filled circle, low a triangle (the
+   usual warning shape), out of stock a cross, made to order a diamond and
+   unlimited a hollow square. All are drawn inside the same 10px box. */
 .status-dot {
     display: inline-block;
     width: 10px;
     height: 10px;
-    border-radius: 50%;
 }
 
 .status-dot.instock {
+    border-radius: 50%;
     background: var(--status-ok);
 }
 
 .status-dot.low {
     background: var(--status-low);
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
 .status-dot.out {
-    background: var(--status-out);
+    background:
+        linear-gradient(45deg, transparent 40%, var(--status-out) 40% 60%, transparent 60%),
+        linear-gradient(-45deg, transparent 40%, var(--status-out) 40% 60%, transparent 60%);
 }
 
 .status-dot.mto {
     background: var(--status-mto);
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 
 .status-dot.unlimited {
-    background: var(--status-unlimited);
+    box-shadow: inset 0 0 0 2px var(--status-unlimited);
 }
 
 /* Status column responsive visibility */
@@ -3294,6 +3455,14 @@ html.force-desktop .nav-links {
     .col-quantity .show-narrow {
         display: none !important;
     }
+
+    /* The status column is back here, so tables whose text is 11px at this
+       width (see the narrow table rules) tighten their cell padding to fit.
+       Below 451px they keep 4px: the quantity's status mark sits in it. */
+    #bundles-table th,
+    #bundles-table td {
+        padding: 2px;
+    }
 }
 
 /* Narrow viewport: hide status column entirely, show colored qty */
@@ -3320,6 +3489,53 @@ html.force-desktop .nav-links {
     .listings-table .copy-btn {
         display: none;
     }
+
+    /* Status without colour. With the status column hidden, the quantity's
+       colour carries the status, so a small copy of the status dot's shape
+       (circle, triangle, cross, diamond) is drawn just before the number.
+       It sits in the 8px gap the cell paddings leave between columns,
+       positioned absolutely, so it takes no column width whatever the data.
+       Unlimited needs none: its quantity is the "∞" symbol. */
+    .qty-value.qty-ok,
+    .qty-value.qty-low,
+    .qty-value.qty-out,
+    .qty-value.qty-mto {
+        position: relative;
+    }
+
+    .qty-value.qty-ok::before,
+    .qty-value.qty-low::before,
+    .qty-value.qty-out::before,
+    .qty-value.qty-mto::before {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: -7px;
+        width: 6px;
+        height: 6px;
+        margin-top: -3px;
+    }
+
+    .qty-value.qty-ok::before {
+        border-radius: 50%;
+        background: var(--status-ok);
+    }
+
+    .qty-value.qty-low::before {
+        background: var(--status-low);
+        clip-path: polygon(50% 0, 100% 100%, 0 100%);
+    }
+
+    .qty-value.qty-out::before {
+        background:
+            linear-gradient(45deg, transparent 38%, var(--status-out) 38% 62%, transparent 62%),
+            linear-gradient(-45deg, transparent 38%, var(--status-out) 38% 62%, transparent 62%);
+    }
+
+    .qty-value.qty-mto::before {
+        background: var(--status-mto);
+        clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+    }
 }
 
 /* ========================================
@@ -3344,6 +3560,7 @@ html.force-desktop .nav-links {
 }
 
 .copy-btn {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -3357,14 +3574,157 @@ html.force-desktop .nav-links {
     transition: opacity 0.15s, color 0.15s;
 }
 
-.copy-btn:hover {
+/* Full opacity on keyboard focus too, or the focus ring would be drawn at
+   half strength. */
+.copy-btn:hover,
+.copy-btn:focus-visible {
     opacity: 1;
     color: var(--accent-primary);
 }
 
+/* "Copied" is shown by a check mark in place of the copy icon as well as
+   by the colour, in the same box. */
 .copy-btn.copied {
     opacity: 1;
     color: var(--color-success);
+}
+
+.copy-btn.copied svg {
+    visibility: hidden;
+}
+
+.copy-btn.copied::before {
+    content: "\2713" / "";
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--text-sm);
+    font-weight: 700;
+    line-height: 1;
+}
+
+/* ========================================
+   ENLARGED HIT AREAS
+   Small controls get an invisible, larger area that also takes the click or
+   tap: an empty absolutely positioned pseudo-element around the control,
+   which paints nothing, so nothing looks different. Each size is chosen so
+   that no two controls' areas overlap: where controls sit side by side the
+   gap between them is split, and in table rows an area grows no further
+   than the cell's own padding, so it never reaches the next row. Areas
+   reach at least 24px where the surrounding space allows it.
+   ======================================== */
+
+/* Copy buttons (18x14 or 20x16): 24x24 or more, short of the 4px gap to the
+   text before them. ::before is the "copied" check mark. */
+.copy-btn::after {
+    content: "";
+    position: absolute;
+    inset: -5px -3px;
+}
+
+/* Edit, Delete and View in table rows grow up and down. Sideways only
+   Edit and Delete grow, each into half of the 4px between them: a button's
+   outer side is the cell's edge, past which an area would overflow the
+   cell. ::after is the loading spinner. */
+.listings-table .btn-sm {
+    position: relative;
+}
+
+.listings-table .btn-sm::before {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--space-sm)) 0;
+}
+
+.listings-table .btn-edit::before {
+    right: -2px;
+}
+
+.listings-table .btn-danger::before {
+    left: -2px;
+}
+
+/* Sort chip and filter pill remove buttons (16px, 14px): 24x24 */
+.sort-chip-remove,
+.filter-pill-remove {
+    position: relative;
+}
+
+.sort-chip-remove::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+}
+
+.filter-pill-remove::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+}
+
+/* Hamburger (40x18): 44x44 */
+.nav-toggle {
+    position: relative;
+}
+
+.nav-toggle::after {
+    content: "";
+    position: absolute;
+    inset: -13px -2px;
+}
+
+/* Bundle detail close (22x32): 38x44, up to the dialog's border so the
+   dialog gains no scrollable overflow. */
+.modal-close::after {
+    content: "";
+    position: absolute;
+    inset: -6px -8px;
+}
+
+/* Material colour and tile style options: they are 30px or more tall
+   already; they grow into half the 8px gap around them. */
+.palette-option,
+.style-option {
+    position: relative;
+}
+
+.palette-option::after,
+.style-option::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+}
+
+/* Desktop navigation links (26px tall, 24px apart): 44px tall, meeting
+   halfway between links. Not in the collapsed menu, whose stacked links
+   are full width already. */
+@media (min-width: 724px) {
+    html:not(.force-narrow) .nav-links a,
+    html:not(.force-narrow) .nav-logout {
+        position: relative;
+    }
+
+    html:not(.force-narrow) .nav-links a::after,
+    html:not(.force-narrow) .nav-logout::after {
+        content: "";
+        position: absolute;
+        inset: -9px calc(-1 * var(--space-lg) / 2);
+    }
+}
+
+/* Narrow tables have 2px cell padding, so buttons in their rows grow only
+   2px up and down. */
+@media (max-width: 540px) {
+    .listings-table .btn-sm::before {
+        top: -2px;
+        bottom: -2px;
+    }
+
+    .listings-table .copy-btn::after {
+        inset: -2px -3px;
+    }
 }
 
 /* Profile page contact block */
@@ -3404,16 +3764,21 @@ html.force-desktop .nav-links {
     flex-wrap: wrap;
 }
 
+/* Collapsed, the fields are visibility: hidden as well as zero height, so
+   Tab does not stop on fields that cannot be seen; visibility waits for the
+   closing transition to finish. */
 .filter-fields {
     max-height: 0;
     overflow: hidden;
-    transition: max-height 0.3s ease, padding 0.3s ease;
+    visibility: hidden;
+    transition: max-height 0.3s ease, padding 0.3s ease, visibility 0.3s;
     padding: 0 var(--space-md);
 }
 
 .filter-fields.expanded {
     max-height: 200px;
     padding: var(--space-sm) var(--space-md) var(--space-md);
+    visibility: visible;
 }
 
 /* Toggle button state */
@@ -3599,20 +3964,17 @@ html.force-desktop .nav-links {
     background: color-mix(in srgb, var(--accent-brand) 5%, transparent);
 }
 
-.palette-option input[type="radio"] {
-    display: none;
-}
-
 .palette-name {
     font-size: var(--text-sm);
     color: var(--text-primary);
 }
 
-/* UI theme options reuse the palette option layout. Their radios stay in the
-   accessibility tree (visually hidden, not display:none) so the group is
-   keyboard operable, and the focused option gets a visible ring. */
-.ui-theme-option input[type="radio"] {
-    display: inline;
+/* The radios of the theme, material colour and tile style options stay in
+   the accessibility tree (visually hidden, not display:none) so each group
+   is keyboard operable with Tab and the arrow keys, and the focused option
+   gets a visible ring. The option itself shows the selection. */
+.palette-option input[type="radio"],
+.style-option input[type="radio"] {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -3621,7 +3983,8 @@ html.force-desktop .nav-links {
     pointer-events: none;
 }
 
-.ui-theme-option:has(input:focus-visible) {
+.palette-option:has(input:focus-visible),
+.style-option:has(input:focus-visible) {
     outline: 2px solid var(--accent-primary);
     outline-offset: 2px;
 }
@@ -3676,10 +4039,6 @@ html.force-desktop .nav-links {
 .style-option.selected {
     border-color: var(--accent-brand);
     background: color-mix(in srgb, var(--accent-brand) 5%, transparent);
-}
-
-.style-option input[type="radio"] {
-    display: none;
 }
 
 .style-radio-dot {

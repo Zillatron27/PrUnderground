@@ -2,6 +2,23 @@
 {% from "macros/responsive.html" import seller_display, material_ticker, quantity_display, status_badge, status_dot, cx_location, price_display, date_display %}
 
 {% block content %}
+{#
+    A sortable column header. The label is a button, so the column can be
+    sorted from the keyboard; clicks anywhere in the <th> still sort (see the
+    script below). Each column in the sort shows its direction arrow, with
+    the direction in words for screen readers, and the column the rows are
+    sorted by first carries aria-sort.
+#}
+{% macro sort_header(sort_spec, column, label) -%}
+{%- set ns = namespace(direction=None) -%}
+{%- for col, dir in sort_spec %}{% if col == column %}{% set ns.direction = dir %}{% endif %}{% endfor -%}
+<th class="col-{{ column }} sortable" data-column="{{ column }}"
+    {%- if sort_spec and sort_spec[0][0] == column %} aria-sort="{{ 'ascending' if ns.direction == 'asc' else 'descending' }}"{% endif %}>
+    <button type="button" class="sort-button">{{ label }}
+        {%- if ns.direction %} <span class="sort-indicator" aria-hidden="true">{% if ns.direction == 'asc' %}▲{% else %}▼{% endif %}</span><span class="visually-hidden">, sorted {{ 'ascending' if ns.direction == 'asc' else 'descending' }}</span>{% endif -%}
+    </button>
+</th>
+{%- endmacro %}
 <div class="browse-page">
     <h1>Browse Listings</h1>
 
@@ -19,7 +36,7 @@
     {# Collapsible filter section #}
     <div class="filter-section">
         <div class="filter-bar">
-            <button type="button" class="btn-small" id="filter-toggle">
+            <button type="button" class="btn-small" id="filter-toggle" aria-expanded="false" aria-controls="filter-fields">
                 <span class="filter-toggle-show">show filters</span>
                 <span class="filter-toggle-hide">hide filters</span>
             </button>
@@ -93,31 +110,13 @@
         <thead>
             <tr>
                 <th class="col-seller">Seller</th>
-                <th class="col-material sortable" data-column="material">
-                    Material
-                    {% for col, dir in sort_spec %}{% if col == 'material' %}<span class="sort-indicator">{% if dir == 'asc' %}▲{% else %}▼{% endif %}</span>{% endif %}{% endfor %}
-                </th>
-                <th class="col-status sortable" data-column="status">
-                    Status
-                    {% for col, dir in sort_spec %}{% if col == 'status' %}<span class="sort-indicator">{% if dir == 'asc' %}▲{% else %}▼{% endif %}</span>{% endif %}{% endfor %}
-                </th>
-                <th class="col-quantity sortable" data-column="quantity">
-                    Qty
-                    {% for col, dir in sort_spec %}{% if col == 'quantity' %}<span class="sort-indicator">{% if dir == 'asc' %}▲{% else %}▼{% endif %}</span>{% endif %}{% endfor %}
-                </th>
-                <th class="col-price sortable" data-column="price">
-                    Price
-                    {% for col, dir in sort_spec %}{% if col == 'price' %}<span class="sort-indicator">{% if dir == 'asc' %}▲{% else %}▼{% endif %}</span>{% endif %}{% endfor %}
-                </th>
-                <th class="col-location sortable" data-column="location">
-                    Location
-                    {% for col, dir in sort_spec %}{% if col == 'location' %}<span class="sort-indicator">{% if dir == 'asc' %}▲{% else %}▼{% endif %}</span>{% endif %}{% endfor %}
-                </th>
+                {{ sort_header(sort_spec, "material", "Material") }}
+                {{ sort_header(sort_spec, "status", "Status") }}
+                {{ sort_header(sort_spec, "quantity", "Qty") }}
+                {{ sort_header(sort_spec, "price", "Price") }}
+                {{ sort_header(sort_spec, "location", "Location") }}
                 <th class="col-notes">Notes</th>
-                <th class="col-updated sortable" data-column="updated">
-                    Updated
-                    {% for col, dir in sort_spec %}{% if col == 'updated' %}<span class="sort-indicator">{% if dir == 'asc' %}▲{% else %}▼{% endif %}</span>{% endif %}{% endfor %}
-                </th>
+                {{ sort_header(sort_spec, "updated", "Updated") }}
             </tr>
         </thead>
         <tbody>
@@ -131,6 +130,7 @@
                 </td>
                 <td class="col-quantity qty-cell"{% if is_sync_stale(listing) %} title="FIO stock not refreshed in over a day"{% endif %}>
                     {{ quantity_display(listing) }}
+                    {%- if is_sync_stale(listing) %}<span class="visually-hidden">, FIO stock not refreshed in over a day</span>{% endif %}
                 </td>
                 <td class="col-price">{{ price_display(listing, cx_prices) }}</td>
                 <td class="col-location">{{ cx_location(listing.storage_name or listing.location) }}</td>
@@ -185,6 +185,7 @@
         const filterSection = document.querySelector('.filter-section');
         filterToggle.addEventListener('click', () => {
             filterFields.classList.toggle('expanded');
+            filterToggle.setAttribute('aria-expanded', filterFields.classList.contains('expanded') ? 'true' : 'false');
             if (filterSection) {
                 filterSection.classList.toggle('filters-expanded', filterFields.classList.contains('expanded'));
             }

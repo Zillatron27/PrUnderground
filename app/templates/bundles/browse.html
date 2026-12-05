@@ -13,7 +13,7 @@
     {# Collapsible filter section #}
     <div class="filter-section">
         <div class="filter-bar">
-            <button type="button" class="btn-small" id="filter-toggle">
+            <button type="button" class="btn-small" id="filter-toggle" aria-expanded="false" aria-controls="filter-fields">
                 <span class="filter-toggle-show">show filters</span>
                 <span class="filter-toggle-hide">hide filters</span>
             </button>
@@ -49,7 +49,7 @@
 
     {% if bundles %}
     <div class="table-wrapper">
-    <table class="listings-table">
+    <table class="listings-table" id="bundles-table">
         <thead>
             <tr>
                 <th class="col-seller">Seller</th>
@@ -100,17 +100,6 @@
 <div id="modal-container"></div>
 
 <script>
-function closeModal(event) {
-    if (event && event.target !== event.currentTarget) return;
-    document.getElementById('modal-container').innerHTML = '';
-}
-
-document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') {
-        closeModal();
-    }
-});
-
 (function() {
     // Filter Section
     const filterToggle = document.getElementById('filter-toggle');
@@ -123,6 +112,7 @@ document.addEventListener('keydown', function(e) {
         const filterSection = document.querySelector('.filter-section');
         filterToggle.addEventListener('click', () => {
             filterFields.classList.toggle('expanded');
+            filterToggle.setAttribute('aria-expanded', filterFields.classList.contains('expanded') ? 'true' : 'false');
             if (filterSection) {
                 filterSection.classList.toggle('filters-expanded', filterFields.classList.contains('expanded'));
             }

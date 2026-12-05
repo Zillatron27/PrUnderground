@@ -90,6 +90,35 @@ document.addEventListener('click', function(e) {
     }
 });
 
+// ========================================
+// Navigation menu (narrow layouts)
+// ========================================
+
+/**
+ * The hamburger button opens and closes the menu by its aria-expanded,
+ * which the stylesheet reads. Escape closes an open menu and puts focus
+ * back on the button.
+ */
+document.addEventListener('DOMContentLoaded', function() {
+    var toggle = document.querySelector('.nav-toggle');
+    if (!toggle) return;
+
+    function isOpen() {
+        return toggle.getAttribute('aria-expanded') === 'true';
+    }
+
+    toggle.addEventListener('click', function() {
+        toggle.setAttribute('aria-expanded', isOpen() ? 'false' : 'true');
+    });
+
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && isOpen()) {
+            toggle.setAttribute('aria-expanded', 'false');
+            toggle.focus();
+        }
+    });
+});
+
 // Trigger spinner on form submissions
 document.addEventListener('submit', function() {
     showSpinner();
@@ -158,11 +187,96 @@ document.addEventListener('htmx:afterSwap', function() {
 });
 
 // ========================================
+// Bundle detail dialog (browse bundles, profile)
+// ========================================
+
+/*
+ * A View button loads partials/bundle_modal.html into #modal-container with
+ * HTMX. Once it is in, focus moves to the dialog's close button and Tab is
+ * kept inside the dialog. Escape, the close button or a click on the
+ * backdrop empties the container and returns focus to the View button.
+ */
+var modalTrigger = null;
+
+function closeModal() {
+    var container = document.getElementById('modal-container');
+    if (!container || !container.firstElementChild) return;
+    container.innerHTML = '';
+    if (modalTrigger && document.contains(modalTrigger)) {
+        modalTrigger.focus();
+    }
+    modalTrigger = null;
+}
+
+function modalFocusables(dialog) {
+    return Array.prototype.filter.call(
+        dialog.querySelectorAll('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+        function(el) { return !el.disabled && el.getClientRects().length > 0; }
+    );
+}
+
+document.addEventListener('htmx:beforeRequest', function(e) {
+    if (e.detail.target && e.detail.target.id === 'modal-container') {
+        modalTrigger = e.detail.elt;
+    }
+});
+
+document.addEventListener('htmx:afterSwap', function(e) {
+    if (e.detail.target.id !== 'modal-container') return;
+    var close = e.detail.target.querySelector('.modal-close');
+    if (close) close.focus();
+});
+
+document.addEventListener('click', function(e) {
+    if (!e.target.closest('#modal-container')) return;
+    // The backdrop is the overlay itself, not anything inside the dialog.
+    if (e.target.closest('.modal-close') || e.target.classList.contains('modal-overlay')) {
+        closeModal();
+    }
+});
+
+document.addEventListener('keydown', function(e) {
+    var dialog = document.querySelector('#modal-container [role="dialog"]');
+    if (!dialog) return;
+    if (e.key === 'Escape') {
+        closeModal();
+        return;
+    }
+    if (e.key !== 'Tab') return;
+    var focusables = modalFocusables(dialog);
+    if (focusables.length === 0) return;
+    var first = focusables[0];
+    var last = focusables[focusables.length - 1];
+    if (e.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+        e.preventDefault();
+        last.focus();
+    } else if (!e.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+        e.preventDefault();
+        first.focus();
+    }
+});
+
+// ========================================
 // Copy-to-Clipboard (Seller Contact)
 // ========================================
 
 /**
- * Copy text to clipboard and show brief "copied" feedback on the button.
+ * Tell screen reader users about a change they cannot see, through the
+ * polite live region in base.html. The region is emptied first so the same
+ * message ("Copied") is announced again on the next copy.
+ */
+function announce(message) {
+    var region = document.getElementById('live-status');
+    if (!region) return;
+    region.textContent = '';
+    setTimeout(function() {
+        region.textContent = message;
+    }, 50);
+}
+
+/**
+ * Copy text to clipboard and show brief "copied" feedback on the button,
+ * announced to screen readers too.
  * Used by data-copy buttons on seller contact info.
  */
 document.addEventListener('click', function(e) {
@@ -174,6 +288,7 @@ document.addEventListener('click', function(e) {
 
     navigator.clipboard.writeText(text).then(function() {
         btn.classList.add('copied');
+        announce('Copied');
         setTimeout(function() {
             btn.classList.remove('copied');
         }, 1500);
@@ -226,17 +341,14 @@ function updateThemeSelector(theme) {
 }
 
 /**
- * Initialize theme selector on page load
+ * Initialize theme selector on page load. Listens for 'change' on the radios
+ * so mouse, touch and arrow keys all select a palette.
  */
 function initThemeSelector() {
     // Palette options (not the UI theme options, see updateThemeSelector)
-    const paletteOptions = document.querySelectorAll('.palette-option:not(.ui-theme-option)');
-    paletteOptions.forEach(function(option) {
-        option.addEventListener('click', function() {
-            const input = this.querySelector('input[type="radio"]');
-            if (input) {
-                setTheme(input.value);
-            }
+    document.querySelectorAll('.palette-option:not(.ui-theme-option) input[type="radio"]').forEach(function(input) {
+        input.addEventListener('change', function() {
+            setTheme(input.value);
         });
     });
 
@@ -383,19 +495,16 @@ function updateLivePreview() {
 }
 
 /**
- * Initialize style selector on page load
+ * Initialize style selector on page load. Listens for 'change' on the radios
+ * so mouse, touch and arrow keys all select a style.
  */
 function initStyleSelector() {
-    const styleOptions = document.querySelectorAll('.style-option');
-    if (styleOptions.length === 0) return;
+    const styleInputs = document.querySelectorAll('.style-option input[type="radio"]');
+    if (styleInputs.length === 0) return;
 
-    // Add click handlers
-    styleOptions.forEach(function(option) {
-        option.addEventListener('click', function() {
-            const input = this.querySelector('input[type="radio"]');
-            if (input) {
-                setTileStyle(input.value);
-            }
+    styleInputs.forEach(function(input) {
+        input.addEventListener('change', function() {
+            setTileStyle(input.value);
         });
     });
 

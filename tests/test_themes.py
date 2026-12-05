@@ -153,9 +153,8 @@ def test_account_page_has_one_labelled_radio_per_preset(client: TestClient, db: 
 # rather than with app.themes.contrast_ratio so the test does not trust the
 # code it checks.
 #
-# No assertion is made for --border-medium as a component boundary (3:1):
-# inputs are bounded by their --bg-tertiary fill and --border-subtle, never by
-# --border-medium alone.
+# Form fields are bounded by --border-input, asserted at 3:1 (non-text
+# contrast) below.
 
 AA_TEXT = 4.5
 
@@ -190,6 +189,8 @@ TEXT_PAIRS = (
     + [(colour, bg) for colour in STATUS_AND_FEEDBACK for bg in ("bg_primary", "bg_secondary")]
     + [("accent_primary", bg) for bg in ("bg_primary", "bg_secondary")]
     + [("text_inverse", "accent_primary")]
+    # Destructive buttons: light text on the danger fill, resting and hovered
+    + [("text_primary", "danger_fill"), ("text_primary", "danger_fill_hover")]
 )
 
 
@@ -204,3 +205,62 @@ def test_text_reads_at_wcag_aa(preset, text: str, background: str) -> None:
     fg, bg = getattr(preset.tokens, text), getattr(preset.tokens, background)
     ratio = _contrast(fg, bg)
     assert ratio >= AA_TEXT, f"{preset.id}: {text} {fg} on {background} {bg} is {ratio:.2f}:1"
+
+
+@pytest.mark.parametrize("preset", PRESETS, ids=lambda preset: preset.id)
+def test_danger_hover_is_darker_than_the_fill_and_keeps_the_error_hue(preset) -> None:
+    tokens = preset.tokens
+    assert _luminance(tokens.danger_fill_hover) < _luminance(tokens.danger_fill) < _luminance(tokens.color_error)
+    # Same hue family: the strongest channel of the error colour stays the strongest.
+    error = [int(tokens.color_error[i : i + 2], 16) for i in (1, 3, 5)]
+    fill = [int(tokens.danger_fill[i : i + 2], 16) for i in (1, 3, 5)]
+    assert error.index(max(error)) == fill.index(max(fill))
+
+
+# Each badge: (text token, the colour its tint and border are drawn in).
+BADGES = [
+    ("badge_text_ok", "status_ok"),
+    ("badge_text_low", "status_low"),
+    ("badge_text_out", "status_out"),
+    ("badge_text_mto", "status_mto"),
+    ("badge_text_unlimited", "status_unlimited"),
+    ("badge_text_info", "color_info"),
+    ("badge_text_special", "listing_special"),
+]
+
+
+def _over(background: str, colour: str, alpha: float) -> str:
+    """`colour` at `alpha` composited over `background`, as color-mix(... transparent) paints it."""
+    channels = [
+        round(alpha * int(colour[i : i + 2], 16) + (1 - alpha) * int(background[i : i + 2], 16))
+        for i in (1, 3, 5)
+    ]
+    return "#" + "".join(f"{c:02x}" for c in channels)
+
+
+@pytest.mark.parametrize("preset", PRESETS, ids=lambda preset: preset.id)
+@pytest.mark.parametrize("text, colour", BADGES, ids=lambda pair: str(pair))
+def test_badge_text_reads_on_its_tint_over_every_row(preset, text: str, colour: str) -> None:
+    tokens = preset.tokens
+    for row in ("bg_secondary", "bg_tertiary", "bg_highlight"):
+        tint = _over(getattr(tokens, row), getattr(tokens, colour), 0.15)
+        ratio = _contrast(getattr(tokens, text), tint)
+        assert ratio >= AA_TEXT, f"{preset.id}: {text} on {colour} tint over {row} is {ratio:.2f}:1"
+
+
+@pytest.mark.parametrize("preset", PRESETS, ids=lambda preset: preset.id)
+def test_form_field_border_is_visible_against_its_fill_and_surfaces(preset) -> None:
+    tokens = preset.tokens
+    for surface in ("bg_primary", "bg_secondary", "bg_tertiary"):
+        ratio = _contrast(tokens.border_input, getattr(tokens, surface))
+        assert ratio >= 3.0, f"{preset.id}: border_input on {surface} is {ratio:.2f}:1"
+
+
+@pytest.mark.parametrize("preset", PRESETS, ids=lambda preset: preset.id)
+def test_focus_ring_is_visible_on_every_surface(preset) -> None:
+    # The :focus-visible outline is --accent-primary (style.css); 3:1 is the
+    # non-text contrast a focus indicator needs.
+    tokens = preset.tokens
+    for surface in ("bg_primary", "bg_secondary", "bg_tertiary", "bg_highlight"):
+        ratio = _contrast(tokens.accent_primary, getattr(tokens, surface))
+        assert ratio >= 3.0, f"{preset.id}: accent_primary on {surface} is {ratio:.2f}:1"

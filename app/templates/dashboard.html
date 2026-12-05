@@ -28,7 +28,7 @@
         </div>
     </header>
 
-    <div class="fio-status-bar" id="fio-status"
+    <div class="fio-status-bar" id="fio-status" role="status"
          hx-get="/api/dashboard/status" hx-trigger="fioLoaded from:body" hx-swap="innerHTML">
         {% if current_user.fio_last_synced %}
         <span class="fio-refresh-status">FIO data: {{ get_sync_staleness(current_user) }}</span>
@@ -201,10 +201,11 @@
     </section>
 
     <section class="discord-export">
-        <h2>Share to Discord</h2>
-        <p>Edit if needed, then copy:</p>
+        <h2 id="discord-export-title">Share to Discord</h2>
+        <p id="discord-export-hint">Edit if needed, then copy:</p>
         <div class="discord-preview-container">
-            <textarea id="discord-preview" class="discord-preview" rows="8" placeholder="Loading..."></textarea>
+            <textarea id="discord-preview" class="discord-preview" rows="8" placeholder="Loading..."
+                      aria-labelledby="discord-export-title" aria-describedby="discord-export-hint"></textarea>
         </div>
         <button class="btn btn-secondary" id="copy-discord-btn" onclick="copyDiscordFormat()">
             Copy to Clipboard
@@ -233,6 +234,7 @@ async function copyDiscordFormat() {
     const originalText = btn.textContent;
     btn.textContent = 'Copied!';
     btn.classList.add('btn-success');
+    announce('Copied');
 
     setTimeout(() => {
         btn.textContent = originalText;

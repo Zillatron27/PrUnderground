@@ -34,19 +34,19 @@
     </script>
 </head>
 <body>
+    <a href="#main" class="skip-link">Skip to content</a>
     <nav class="navbar">
         <div class="nav-brand">
             <div class="spinner-data" id="global-spinner"></div>
             <a href="/" class="nav-logo">PrUnderground</a>
         </div>
 
-        <!-- Hamburger toggle (CSS-only, hidden on desktop) -->
-        <input type="checkbox" id="nav-toggle" class="nav-toggle-input" aria-label="Toggle navigation">
-        <label for="nav-toggle" class="nav-toggle-label" aria-hidden="true">
-            <span class="hamburger-icon"></span>
-        </label>
+        <!-- Hamburger toggle (hidden on desktop); app.js opens and closes the menu -->
+        <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Menu">
+            <span class="hamburger-icon" aria-hidden="true"></span>
+        </button>
 
-        <div class="nav-links">
+        <div class="nav-links" id="nav-links">
             {% if current_user %}
                 <a href="/dashboard">Dashboard</a>
             {% endif %}
@@ -67,7 +67,7 @@
         </div>
     </nav>
 
-    <main class="container">
+    <main class="container" id="main" tabindex="-1">
         {% block content %}{% endblock %}
     </main>
 
@@ -76,6 +76,9 @@
         <p>PrUnderground v{{ app_version }} · <a href="https://github.com/Zillatron27/PrUnderground">GitHub</a> · <a href="/about">About</a></p>
     </footer>
     {% endif %}
+
+    {# Polite announcements for screen readers (announce() in app.js) #}
+    <div id="live-status" class="visually-hidden" role="status"></div>
 
     <script src="/static/js/app.js?v={{ static_version('js/app.js') }}"></script>
 </body>

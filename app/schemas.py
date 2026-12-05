@@ -31,6 +31,7 @@ from pydantic import (
 )
 
 from .models import BundleStockMode, ListingType, PriceType
+from .services.planet_sync import CX_STATION_DATA
 from .utils import clean_str, merge_bundle_item_quantities
 
 
@@ -41,8 +42,9 @@ MAX_DB_INTEGER = 2**63 - 1
 # Valid currencies for bundles (no CX-relative pricing)
 VALID_CURRENCIES = ["AIC", "CIS", "NCC", "ICA"]
 
-# The exchanges offered by the listing form's CX-relative price dropdown.
-VALID_EXCHANGES = ("AI1", "CI1", "IC1", "NC1", "NC2")
+# Every commodity exchange a CX-relative price can reference. Taken from the
+# station table so a new exchange is added in one place, not two.
+VALID_EXCHANGES = tuple(sorted(station["natural_id"] for station in CX_STATION_DATA))
 
 
 def _to_naive_utc(value: object) -> datetime:

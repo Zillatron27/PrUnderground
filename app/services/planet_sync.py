@@ -23,14 +23,15 @@ logger = logging.getLogger(__name__)
 # Planets can be renamed by players, so sync more frequently than materials
 PLANET_TTL_DAYS = 14
 
-# CX Station data (not in planet API, manually defined)
+# CX Station data (not in planet API, manually defined). natural_id holds the
+# exchange code. Names and systems match FIO's GET /exchange/station.
 CX_STATION_DATA = [
-    {"name": "Moria Station", "natural_id": "NC1", "system_name": "Hortus"},
+    {"name": "Moria Station", "natural_id": "NC1", "system_name": "Moria"},
     {"name": "Hubur Station", "natural_id": "NC2", "system_name": "Hubur"},
     {"name": "Benten Station", "natural_id": "CI1", "system_name": "Benten"},
     {"name": "Arclight Station", "natural_id": "CI2", "system_name": "Arclight"},
     {"name": "Hortus Station", "natural_id": "IC1", "system_name": "Hortus"},
-    {"name": "Antares Station", "natural_id": "AI1", "system_name": "Antares"}
+    {"name": "Antares Station", "natural_id": "AI1", "system_name": "Antares I"},
 ]
 
 

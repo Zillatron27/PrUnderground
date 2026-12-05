@@ -32,26 +32,28 @@ def condense_number(value: float | int | None) -> str:
     """
     Condense large numbers for narrow displays.
     1500000 → 1.5m, 250000 → 250k, 1500 → 1.5k, 150 → 150
+
+    The unit is chosen on the value as it will be shown, to one decimal, so
+    a number that rounds up into the next unit is shown in that unit:
+    999,999 is 1.0m, not 1000.0k.
     """
     if value is None:
         return "—"
 
     value = float(value)
 
-    if value >= 1_000_000:
-        condensed = value / 1_000_000
-        if condensed == int(condensed):
-            return f"{int(condensed)}m"
-        return f"{condensed:.1f}m"
-    elif value >= 1_000:
-        condensed = value / 1_000
-        if condensed == int(condensed):
-            return f"{int(condensed)}k"
-        return f"{condensed:.1f}k"
-    else:
-        if value == int(value):
-            return str(int(value))
-        return f"{value:.1f}"
+    if round(value / 1_000, 1) >= 1_000:
+        return _with_suffix(value / 1_000_000, "m")
+    if round(value, 1) >= 1_000:
+        return _with_suffix(value / 1_000, "k")
+    return _with_suffix(value, "")
+
+
+def _with_suffix(condensed: float, suffix: str) -> str:
+    """A whole number as is, anything else to one decimal, then the unit suffix."""
+    if condensed == int(condensed):
+        return f"{int(condensed)}{suffix}"
+    return f"{condensed:.1f}{suffix}"
 
 
 # CX station abbreviations (only 5 CX stations exist)

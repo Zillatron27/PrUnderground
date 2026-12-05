@@ -4,11 +4,12 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request, Form, Query
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
-from typing import Optional, List
+from typing import Any, Optional, List
 
 from ..database import get_db
-from ..models import User, Bundle, BundleItem, ListingType, BundleStockMode
-from ..utils import clean_str, clear_fio_quantity_if_relinked
+from ..models import User, Bundle, BundleItem, BundleStockMode
+from ..schemas import VALID_CURRENCIES, BundleImport, validate_form
+from ..utils import clear_fio_quantity_if_relinked
 from ..audit import log_audit, AuditAction
 from ..csrf import verify_csrf
 from ..services.telemetry import increment_stat, Metrics
@@ -19,9 +20,6 @@ from .auth import get_current_user, require_user
 from .listings import render_storages_select
 
 router = APIRouter()
-
-# Valid currencies for bundles (no CX-relative pricing)
-VALID_CURRENCIES = ["AIC", "CIS", "NCC", "ICA"]
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -155,6 +153,95 @@ async def get_storages_select(
     return await render_storages_select(request, user, db, selected)
 
 
+async def submitted_items(request: Request) -> list[dict[str, Any]]:
+    """
+    The bundle form's item rows (item_ticker_0, item_qty_0, ...) as import-style items.
+
+    Rows with no ticker are blank rows and skipped. A blank quantity means 1,
+    the form's default; one that is not a whole number is a 400.
+    """
+    form_data = await request.form()
+    items: list[dict[str, Any]] = []
+    index = 0
+    while f"item_ticker_{index}" in form_data:
+        ticker = str(form_data.get(f"item_ticker_{index}", "")).strip()
+        quantity_text = str(form_data.get(f"item_qty_{index}", "")).strip()
+        if ticker:
+            item: dict[str, Any] = {"material_ticker": ticker}
+            if quantity_text:
+                try:
+                    item["quantity"] = int(quantity_text)
+                except ValueError:
+                    raise HTTPException(
+                        status_code=400, detail=f"items.{index}.quantity: must be a whole number"
+                    )
+            items.append(item)
+        index += 1
+
+    if not items:
+        raise HTTPException(status_code=400, detail="Bundle must have at least one item")
+    return items
+
+
+def validated_bundle_form(
+    *,
+    form_items: list[dict[str, Any]],
+    name: str,
+    description: Optional[str],
+    quantity: Optional[int],
+    price: Optional[float],
+    currency: Optional[str],
+    location: Optional[str],
+    listing_type: str,
+    expires_at: Optional[str],
+    notes: Optional[str],
+    contact_me: Optional[str],
+    stock_mode: str,
+    storage_id: Optional[str],
+    storage_name: Optional[str],
+    ready_quantity: Optional[int],
+    low_stock_threshold: Optional[int],
+) -> BundleImport:
+    """
+    The bundle form's fields as a record checked by the import schema's rules.
+
+    Raises a 400 for bad input (domain rule R8): an unknown stock mode or
+    listing type, an unknown currency, a negative price, quantity or
+    threshold, or an item quantity below 1. Zero or blank quantities are valid.
+    Only the fields of the chosen stock mode are kept; the others are cleared.
+    """
+    # "Contact me" pricing stores no price.
+    if contact_me:
+        price = None
+        currency = None
+
+    # Expiry is a date; the bundle expires at the end of that day.
+    expires_at_dt = None
+    if expires_at and listing_type == "special":
+        try:
+            expires_at_dt = datetime.strptime(expires_at, "%Y-%m-%d").replace(hour=23, minute=59, second=59)
+        except ValueError:
+            pass
+
+    return validate_form(BundleImport, {
+        "name": name,
+        "description": description,
+        "quantity": quantity if stock_mode == BundleStockMode.MANUAL.value else None,
+        "price": price,
+        "currency": currency,
+        "location": location,
+        "listing_type": listing_type,
+        "expires_at": expires_at_dt.isoformat() if expires_at_dt else None,
+        "notes": notes,
+        "stock_mode": stock_mode,
+        "storage_id": storage_id if stock_mode == BundleStockMode.FIO_SYNC.value else None,
+        "storage_name": storage_name if stock_mode == BundleStockMode.FIO_SYNC.value else None,
+        "ready_quantity": ready_quantity if stock_mode == BundleStockMode.MADE_TO_ORDER.value else None,
+        "low_stock_threshold": low_stock_threshold,
+        "items": form_items,
+    })
+
+
 @router.post("/new")
 async def create_bundle(
     request: Request,
@@ -182,89 +269,28 @@ async def create_bundle(
     if not user:
         return RedirectResponse(url="/auth/login", status_code=303)
 
-    # Parse form data for items (item_ticker_0, item_qty_0, etc.)
-    form_data = await request.form()
-    items = []
-    i = 0
-    while True:
-        ticker_key = f"item_ticker_{i}"
-        qty_key = f"item_qty_{i}"
-        if ticker_key not in form_data:
-            break
-        ticker = form_data.get(ticker_key, "").strip().upper()
-        qty_str = form_data.get(qty_key, "")
-        if ticker:
-            try:
-                qty = int(qty_str) if qty_str else 1
-            except ValueError:
-                qty = 1
-            items.append({"ticker": ticker, "quantity": qty})
-        i += 1
-
-    if not items:
-        raise HTTPException(status_code=400, detail="Bundle must have at least one item")
-
-    # Handle "contact me" pricing
-    if contact_me:
-        price = None
-        currency = None
-
-    # Parse expiry date
-    expires_at_dt = None
-    if expires_at and listing_type == "special":
-        try:
-            expires_at_dt = datetime.strptime(expires_at, "%Y-%m-%d").replace(hour=23, minute=59, second=59)
-        except ValueError:
-            pass
-
-    # Parse stock mode
-    try:
-        bundle_stock_mode = BundleStockMode(stock_mode)
-    except ValueError:
-        bundle_stock_mode = BundleStockMode.MANUAL
-
-    # Set fields based on stock mode
-    bundle_quantity = None
-    bundle_storage_id = None
-    bundle_storage_name = None
-    bundle_ready_quantity = None
-
-    if bundle_stock_mode == BundleStockMode.MANUAL:
-        bundle_quantity = quantity
-    elif bundle_stock_mode == BundleStockMode.FIO_SYNC:
-        bundle_storage_id = clean_str(storage_id)
-        bundle_storage_name = clean_str(storage_name)
-    elif bundle_stock_mode == BundleStockMode.MADE_TO_ORDER:
-        bundle_ready_quantity = ready_quantity
-
-    bundle = Bundle(
-        user_id=user.id,
-        name=name.strip(),
-        description=clean_str(description),
-        quantity=bundle_quantity,
+    record = validated_bundle_form(
+        form_items=await submitted_items(request),
+        name=name,
+        description=description,
+        quantity=quantity,
         price=price,
-        currency=currency.upper() if currency else None,
-        location=clean_str(location),
-        listing_type=ListingType(listing_type),
-        expires_at=expires_at_dt,
-        notes=clean_str(notes),
-        stock_mode=bundle_stock_mode,
-        storage_id=bundle_storage_id,
-        storage_name=bundle_storage_name,
-        ready_quantity=bundle_ready_quantity,
+        currency=currency,
+        location=location,
+        listing_type=listing_type,
+        expires_at=expires_at,
+        notes=notes,
+        contact_me=contact_me,
+        stock_mode=stock_mode,
+        storage_id=storage_id,
+        storage_name=storage_name,
+        ready_quantity=ready_quantity,
         low_stock_threshold=low_stock_threshold,
     )
+
+    bundle = Bundle(user_id=user.id, **record.model_dump(exclude={"items"}))
+    bundle.items = [BundleItem(**item.model_dump()) for item in record.items]
     db.add(bundle)
-    db.flush()  # Get the bundle ID before adding items
-
-    for item in items:
-        bundle_item = BundleItem(
-            bundle_id=bundle.id,
-            material_ticker=item["ticker"],
-            quantity=item["quantity"],
-        )
-        db.add(bundle_item)
-
     db.commit()
     db.refresh(bundle)
 
@@ -274,7 +300,7 @@ async def create_bundle(
         user_id=user.id,
         entity_type="bundle",
         entity_id=bundle.id,
-        details={"name": bundle.name, "item_count": len(items)},
+        details={"name": bundle.name, "item_count": len(record.items)},
     )
     increment_stat(db, Metrics.BUNDLES_CREATED)
 
@@ -346,91 +372,31 @@ async def update_bundle(
     if bundle.user_id != user.id:
         raise HTTPException(status_code=403, detail="Not your bundle")
 
-    # Parse form data for items
-    form_data = await request.form()
-    items = []
-    i = 0
-    while True:
-        ticker_key = f"item_ticker_{i}"
-        qty_key = f"item_qty_{i}"
-        if ticker_key not in form_data:
-            break
-        ticker = form_data.get(ticker_key, "").strip().upper()
-        qty_str = form_data.get(qty_key, "")
-        if ticker:
-            try:
-                qty = int(qty_str) if qty_str else 1
-            except ValueError:
-                qty = 1
-            items.append({"ticker": ticker, "quantity": qty})
-        i += 1
-
-    if not items:
-        raise HTTPException(status_code=400, detail="Bundle must have at least one item")
-
-    # Handle "contact me" pricing
-    if contact_me:
-        price = None
-        currency = None
-
-    # Parse expiry date
-    expires_at_dt = None
-    if expires_at and listing_type == "special":
-        try:
-            expires_at_dt = datetime.strptime(expires_at, "%Y-%m-%d").replace(hour=23, minute=59, second=59)
-        except ValueError:
-            pass
-
-    # Parse stock mode
-    try:
-        bundle_stock_mode = BundleStockMode(stock_mode)
-    except ValueError:
-        bundle_stock_mode = BundleStockMode.MANUAL
-
-    # Set fields based on stock mode
-    bundle_quantity = None
-    bundle_storage_id = None
-    bundle_storage_name = None
-    bundle_ready_quantity = None
-
-    if bundle_stock_mode == BundleStockMode.MANUAL:
-        bundle_quantity = quantity
-    elif bundle_stock_mode == BundleStockMode.FIO_SYNC:
-        bundle_storage_id = clean_str(storage_id)
-        bundle_storage_name = clean_str(storage_name)
-    elif bundle_stock_mode == BundleStockMode.MADE_TO_ORDER:
-        bundle_ready_quantity = ready_quantity
+    record = validated_bundle_form(
+        form_items=await submitted_items(request),
+        name=name,
+        description=description,
+        quantity=quantity,
+        price=price,
+        currency=currency,
+        location=location,
+        listing_type=listing_type,
+        expires_at=expires_at,
+        notes=notes,
+        contact_me=contact_me,
+        stock_mode=stock_mode,
+        storage_id=storage_id,
+        storage_name=storage_name,
+        ready_quantity=ready_quantity,
+        low_stock_threshold=low_stock_threshold,
+    )
 
     # Leaving FIO_SYNC clears the storage too, so this also drops the figure then.
-    clear_fio_quantity_if_relinked(bundle, bundle_storage_id)
-
-    # Update bundle fields
-    bundle.name = name.strip()
-    bundle.description = clean_str(description)
-    bundle.quantity = bundle_quantity
-    bundle.price = price
-    bundle.currency = currency.upper() if currency else None
-    bundle.location = clean_str(location)
-    bundle.listing_type = ListingType(listing_type)
-    bundle.expires_at = expires_at_dt
-    bundle.notes = clean_str(notes)
-    bundle.stock_mode = bundle_stock_mode
-    bundle.storage_id = bundle_storage_id
-    bundle.storage_name = bundle_storage_name
-    bundle.ready_quantity = bundle_ready_quantity
-    bundle.low_stock_threshold = low_stock_threshold
-
-    # Replace all items (delete old, add new)
-    for old_item in bundle.items:
-        db.delete(old_item)
-
-    for item in items:
-        bundle_item = BundleItem(
-            bundle_id=bundle.id,
-            material_ticker=item["ticker"],
-            quantity=item["quantity"],
-        )
-        db.add(bundle_item)
+    clear_fio_quantity_if_relinked(bundle, record.storage_id)
+    for field, value in record.model_dump(exclude={"items"}).items():
+        setattr(bundle, field, value)
+    # Assigning the collection lets delete-orphan remove the old items.
+    bundle.items = [BundleItem(**item.model_dump()) for item in record.items]
 
     db.commit()
 
@@ -440,7 +406,7 @@ async def update_bundle(
         user_id=user.id,
         entity_type="bundle",
         entity_id=bundle.id,
-        details={"name": bundle.name, "item_count": len(items)},
+        details={"name": bundle.name, "item_count": len(record.items)},
     )
 
     return RedirectResponse(url="/dashboard", status_code=303)

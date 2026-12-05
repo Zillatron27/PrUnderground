@@ -7,11 +7,12 @@ from typing import Optional
 from sqlalchemy import case
 
 from ..database import get_db
-from ..models import Bundle, User, Listing, PriceType, ListingType
+from ..models import Bundle, User, Listing, PriceType
 from ..services.fio_lookup import load_production_suggestions, load_storage_locations
 from ..services.material_sync import get_all_materials_from_db, get_material_categories, get_material_category_map
 from ..services.planet_sync import get_all_locations_from_db
-from ..utils import LISTING_STATUS_ORDER, clean_str, clear_fio_quantity_if_relinked, format_price
+from ..schemas import ListingImport, validate_form
+from ..utils import LISTING_STATUS_ORDER, clear_fio_quantity_if_relinked, format_price
 from ..services.fio_sync import get_sync_staleness
 from ..services.cx_sync import get_cx_prices_bulk, get_sync_age_string as get_cx_sync_age
 from ..audit import log_audit, AuditAction
@@ -284,6 +285,67 @@ async def get_storages_select(
     return await render_storages_select(request, user, db, selected)
 
 
+def validated_listing_form(
+    *,
+    material_ticker: str,
+    quantity: Optional[int],
+    price_type: str,
+    price_value_absolute: Optional[float],
+    price_value_cx: Optional[float],
+    price_exchange: Optional[str],
+    cx_offset_type: Optional[str],
+    location: Optional[str],
+    listing_type: str,
+    notes: Optional[str],
+    storage_id: Optional[str],
+    storage_name: Optional[str],
+    reserve_quantity: Optional[int],
+    low_stock_threshold: Optional[int],
+    expires_at: Optional[str],
+) -> ListingImport:
+    """
+    The listing form's fields as a record checked by the import schema's rules.
+
+    Raises a 400 for bad input (domain rule R8): an unknown price or listing
+    type, a negative quantity, reserve, threshold or absolute price, or an
+    exchange that is not offered. A CX-relative offset may be negative, and
+    zero or blank quantities are valid.
+    """
+    # The form has one price input per price type; only the chosen one counts.
+    if price_type == "absolute":
+        price_value = price_value_absolute
+    elif price_type == "cx_relative":
+        price_value = price_value_cx
+    else:
+        price_value = None
+
+    # Expiry is a date; the listing expires at the end of that day.
+    expires_at_dt = None
+    if expires_at and listing_type == "special":
+        try:
+            expires_at_dt = datetime.strptime(expires_at, "%Y-%m-%d").replace(hour=23, minute=59, second=59)
+        except ValueError:
+            pass
+
+    return validate_form(ListingImport, {
+        "material_ticker": material_ticker,
+        "quantity": quantity,
+        "price_type": price_type,
+        "price_value": price_value,
+        "price_exchange": price_exchange,
+        "price_cx_is_absolute": cx_offset_type == "absolute",
+        "location": location,
+        "storage_id": storage_id,
+        "storage_name": storage_name,
+        "reserve_quantity": reserve_quantity,
+        # A blank threshold means the default, as the form's placeholder says.
+        "low_stock_threshold": low_stock_threshold if low_stock_threshold is not None else 10,
+        "listing_type": listing_type,
+        "notes": notes,
+        "expires_at": expires_at_dt.isoformat() if expires_at_dt else None,
+    })
+
+
 @router.post("/new")
 async def create_listing(
     request: Request,
@@ -311,39 +373,25 @@ async def create_listing(
     if not user:
         return RedirectResponse(url="/auth/login", status_code=303)
 
-    # Select the right price value based on price type
-    if price_type == "absolute":
-        price_value = price_value_absolute
-    elif price_type == "cx_relative":
-        price_value = price_value_cx
-    else:
-        price_value = None
-
-    # Parse expiry date (set to end of day)
-    expires_at_dt = None
-    if expires_at and listing_type == "special":
-        try:
-            expires_at_dt = datetime.strptime(expires_at, "%Y-%m-%d").replace(hour=23, minute=59, second=59)
-        except ValueError:
-            pass
-
-    listing = Listing(
-        user_id=user.id,
-        material_ticker=material_ticker.upper(),
+    record = validated_listing_form(
+        material_ticker=material_ticker,
         quantity=quantity,
-        price_type=PriceType(price_type),
-        price_value=price_value,
-        price_exchange=price_exchange.upper() if price_exchange else None,
-        price_cx_is_absolute=(cx_offset_type == "absolute"),
-        location=clean_str(location),
-        listing_type=ListingType(listing_type),
-        notes=clean_str(notes),
-        storage_id=clean_str(storage_id),
-        storage_name=clean_str(storage_name),
-        reserve_quantity=reserve_quantity if reserve_quantity else 0,
-        low_stock_threshold=low_stock_threshold if low_stock_threshold is not None else 10,
-        expires_at=expires_at_dt,
+        price_type=price_type,
+        price_value_absolute=price_value_absolute,
+        price_value_cx=price_value_cx,
+        price_exchange=price_exchange,
+        cx_offset_type=cx_offset_type,
+        location=location,
+        listing_type=listing_type,
+        notes=notes,
+        storage_id=storage_id,
+        storage_name=storage_name,
+        reserve_quantity=reserve_quantity,
+        low_stock_threshold=low_stock_threshold,
+        expires_at=expires_at,
     )
+
+    listing = Listing(user_id=user.id, **record.model_dump())
     db.add(listing)
     db.commit()
     db.refresh(listing)
@@ -354,7 +402,7 @@ async def create_listing(
         user_id=user.id,
         entity_type="listing",
         entity_id=listing.id,
-        details={"material": material_ticker.upper()},
+        details={"material": record.material_ticker},
     )
     increment_stat(db, Metrics.LISTINGS_CREATED)
 
@@ -413,21 +461,6 @@ async def update_listing(
 ):
     """Update an existing listing."""
     await verify_csrf(request, csrf_token)
-    # Select the right price value based on price type
-    if price_type == "absolute":
-        price_value = price_value_absolute
-    elif price_type == "cx_relative":
-        price_value = price_value_cx
-    else:
-        price_value = None
-
-    # Parse expiry date (set to end of day)
-    expires_at_dt = None
-    if expires_at and listing_type == "special":
-        try:
-            expires_at_dt = datetime.strptime(expires_at, "%Y-%m-%d").replace(hour=23, minute=59, second=59)
-        except ValueError:
-            pass
 
     user = get_current_user(request, db)
     if not user:
@@ -439,21 +472,27 @@ async def update_listing(
     if listing.user_id != user.id:
         raise HTTPException(status_code=403, detail="Not your listing")
 
-    clear_fio_quantity_if_relinked(listing, clean_str(storage_id), material_ticker.upper())
-    listing.material_ticker = material_ticker.upper()
-    listing.quantity = quantity
-    listing.price_type = PriceType(price_type)
-    listing.price_value = price_value
-    listing.price_exchange = price_exchange.upper() if price_exchange else None
-    listing.price_cx_is_absolute = (cx_offset_type == "absolute")
-    listing.location = clean_str(location)
-    listing.listing_type = ListingType(listing_type)
-    listing.notes = clean_str(notes)
-    listing.storage_id = clean_str(storage_id)
-    listing.storage_name = clean_str(storage_name)
-    listing.reserve_quantity = reserve_quantity if reserve_quantity else 0
-    listing.low_stock_threshold = low_stock_threshold if low_stock_threshold is not None else 10
-    listing.expires_at = expires_at_dt
+    record = validated_listing_form(
+        material_ticker=material_ticker,
+        quantity=quantity,
+        price_type=price_type,
+        price_value_absolute=price_value_absolute,
+        price_value_cx=price_value_cx,
+        price_exchange=price_exchange,
+        cx_offset_type=cx_offset_type,
+        location=location,
+        listing_type=listing_type,
+        notes=notes,
+        storage_id=storage_id,
+        storage_name=storage_name,
+        reserve_quantity=reserve_quantity,
+        low_stock_threshold=low_stock_threshold,
+        expires_at=expires_at,
+    )
+
+    clear_fio_quantity_if_relinked(listing, record.storage_id, record.material_ticker)
+    for field, value in record.model_dump().items():
+        setattr(listing, field, value)
 
     db.commit()
 
@@ -463,7 +502,7 @@ async def update_listing(
         user_id=user.id,
         entity_type="listing",
         entity_id=listing.id,
-        details={"material": material_ticker.upper()},
+        details={"material": record.material_ticker},
     )
 
     return RedirectResponse(url="/dashboard", status_code=303)

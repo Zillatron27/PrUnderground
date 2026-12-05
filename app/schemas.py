@@ -1,29 +1,45 @@
-"""Pydantic schemas that validate records from an uploaded JSON import file.
+"""Pydantic schemas that validate every listing and bundle before it is saved.
 
-Every imported listing and bundle passes through these models before anything
-touches the database. SQLite will happily store a string in an INTEGER column,
-and the public browse pages then crash formatting it, so the rules here are
-deliberately strict: no type coercion, ranges and lengths matching what the
-forms in routers/listings.py and routers/bundles.py can produce, and enum
+Records from an uploaded JSON import file and the values submitted by the
+listing and bundle forms (routers/listings.py, routers/bundles.py) pass
+through these same models, so both paths obey one set of rules. SQLite will
+happily store a string in an INTEGER column, and the public browse pages then
+crash formatting it, so the rules here are deliberately strict: no type
+coercion, ranges and lengths matching what the forms can produce, and enum
 values checked against the model enums.
 
+Zero stock and blank quantities are valid: the app allows saves and shows
+honest state rather than blocking on them.
+
 These models only normalise and validate. Deciding what to do with a valid
-record (add, update, skip) is the job of services/json_io.py.
+record (add, update, skip) is the job of services/json_io.py and the routers.
 """
 
 from datetime import datetime, timezone
-from typing import Annotated, Optional
+from typing import Annotated, Any, Optional, TypeVar
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, model_validator
+from fastapi import HTTPException
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+    model_validator,
+)
 
 from .models import BundleStockMode, ListingType, PriceType
-from .routers.bundles import VALID_CURRENCIES
 from .utils import clean_str
 
 
 # SQLite INTEGER is a signed 64-bit value; a larger Python int raises
 # OverflowError on insert instead of failing validation.
 MAX_DB_INTEGER = 2**63 - 1
+
+# Valid currencies for bundles (no CX-relative pricing)
+VALID_CURRENCIES = ["AIC", "CIS", "NCC", "ICA"]
 
 # The exchanges offered by the listing form's CX-relative price dropdown.
 VALID_EXCHANGES = ("AI1", "CI1", "IC1", "NC1", "NC2")
@@ -142,3 +158,29 @@ class BundleImport(_ImportRecord):
     low_stock_threshold: Optional[Count] = None
     # The bundle forms reject a bundle with no items.
     items: Annotated[list[BundleItemImport], Field(min_length=1)]
+
+
+RecordT = TypeVar("RecordT", bound=BaseModel)
+
+
+def describe_validation_error(exc: ValidationError) -> str:
+    """Summarise a pydantic error as 'field: reason; field: reason' without echoing input values."""
+    parts = []
+    for error in exc.errors(include_input=False, include_url=False):
+        location = ".".join(str(part) for part in error["loc"])
+        message = error["msg"].removeprefix("Value error, ")
+        parts.append(f"{location}: {message}" if location else message)
+    return "; ".join(parts)
+
+
+def validate_form(schema: type[RecordT], values: dict[str, Any]) -> RecordT:
+    """
+    Validate submitted form values with the import schema's rules.
+
+    Bad input is the client's mistake, so it is a 400 naming the offending
+    fields, never a 500 from an enum or database error further on.
+    """
+    try:
+        return schema.model_validate(values)
+    except ValidationError as exc:
+        raise HTTPException(status_code=400, detail=describe_validation_error(exc)) from exc

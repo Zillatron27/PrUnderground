@@ -100,17 +100,6 @@
 <div id="modal-container"></div>
 
 <script>
-function closeModal(event) {
-    if (event && event.target !== event.currentTarget) return;
-    document.getElementById('modal-container').innerHTML = '';
-}
-
-document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') {
-        closeModal();
-    }
-});
-
 (function() {
     // Filter Section
     const filterToggle = document.getElementById('filter-toggle');

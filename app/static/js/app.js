@@ -187,6 +187,76 @@ document.addEventListener('htmx:afterSwap', function() {
 });
 
 // ========================================
+// Bundle detail dialog (browse bundles, profile)
+// ========================================
+
+/*
+ * A View button loads partials/bundle_modal.html into #modal-container with
+ * HTMX. Once it is in, focus moves to the dialog's close button and Tab is
+ * kept inside the dialog. Escape, the close button or a click on the
+ * backdrop empties the container and returns focus to the View button.
+ */
+var modalTrigger = null;
+
+function closeModal() {
+    var container = document.getElementById('modal-container');
+    if (!container || !container.firstElementChild) return;
+    container.innerHTML = '';
+    if (modalTrigger && document.contains(modalTrigger)) {
+        modalTrigger.focus();
+    }
+    modalTrigger = null;
+}
+
+function modalFocusables(dialog) {
+    return Array.prototype.filter.call(
+        dialog.querySelectorAll('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+        function(el) { return !el.disabled && el.getClientRects().length > 0; }
+    );
+}
+
+document.addEventListener('htmx:beforeRequest', function(e) {
+    if (e.detail.target && e.detail.target.id === 'modal-container') {
+        modalTrigger = e.detail.elt;
+    }
+});
+
+document.addEventListener('htmx:afterSwap', function(e) {
+    if (e.detail.target.id !== 'modal-container') return;
+    var close = e.detail.target.querySelector('.modal-close');
+    if (close) close.focus();
+});
+
+document.addEventListener('click', function(e) {
+    if (!e.target.closest('#modal-container')) return;
+    // The backdrop is the overlay itself, not anything inside the dialog.
+    if (e.target.closest('.modal-close') || e.target.classList.contains('modal-overlay')) {
+        closeModal();
+    }
+});
+
+document.addEventListener('keydown', function(e) {
+    var dialog = document.querySelector('#modal-container [role="dialog"]');
+    if (!dialog) return;
+    if (e.key === 'Escape') {
+        closeModal();
+        return;
+    }
+    if (e.key !== 'Tab') return;
+    var focusables = modalFocusables(dialog);
+    if (focusables.length === 0) return;
+    var first = focusables[0];
+    var last = focusables[focusables.length - 1];
+    if (e.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+        e.preventDefault();
+        last.focus();
+    } else if (!e.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+        e.preventDefault();
+        first.focus();
+    }
+});
+
+// ========================================
 // Copy-to-Clipboard (Seller Contact)
 // ========================================
 

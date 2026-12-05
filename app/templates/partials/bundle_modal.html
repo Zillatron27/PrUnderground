@@ -1,8 +1,9 @@
-<div class="modal-overlay" onclick="closeModal(event)">
-    <div class="modal-content" onclick="event.stopPropagation()">
-        <button class="modal-close" onclick="closeModal()">&times;</button>
+{# Opened, closed and kept focus-trapped by the bundle detail code in app.js #}
+<div class="modal-overlay">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="bundle-modal-title">
+        <button type="button" class="modal-close" aria-label="Close">&times;</button>
 
-        <h2>{{ bundle.name }}</h2>
+        <h2 id="bundle-modal-title">{{ bundle.name }}</h2>
 
         {% if bundle.description %}
         <p class="bundle-description">{{ bundle.description }}</p>

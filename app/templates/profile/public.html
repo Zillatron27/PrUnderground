@@ -161,16 +161,5 @@ async function copyDiscordFormat() {
         btn.classList.remove('btn-success');
     }, 2000);
 }
-
-function closeModal(event) {
-    if (event && event.target !== event.currentTarget) return;
-    document.getElementById('modal-container').innerHTML = '';
-}
-
-document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') {
-        closeModal();
-    }
-});
 </script>
 {% endblock %}

@@ -9,9 +9,7 @@ import re
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.models import Listing, ListingType, PriceType
-
-from .conftest import log_in_as, make_user
+from .conftest import add_bundle, add_listing, log_in_as, make_user
 
 
 def test_appearance_option_groups_are_labelled_radio_groups(client: TestClient, db: Session) -> None:
@@ -54,10 +52,7 @@ def test_menu_toggle_is_a_named_button_controlling_the_nav_links(client: TestCli
 
 
 def test_sortable_headers_are_buttons_with_the_sort_state(client: TestClient, db: Session) -> None:
-    user = make_user(db, "alice")
-    db.add(Listing(user_id=user.id, material_ticker="FE", quantity=5, price_type=PriceType.CONTACT_ME,
-                   listing_type=ListingType.STANDING))
-    db.commit()
+    add_listing(db, make_user(db, "alice"), quantity=5)
 
     html = client.get("/listings/?sort=price:desc,material:asc").text
 
@@ -86,3 +81,13 @@ def test_filter_toggle_reports_and_controls_the_filter_drawer(client: TestClient
             'aria-controls="filter-fields">'
         ) in html
         assert '<div class="filter-fields" id="filter-fields">' in html
+
+
+def test_bundle_detail_is_a_labelled_modal_dialog(client: TestClient, db: Session) -> None:
+    bundle = add_bundle(db, make_user(db, "alice"), name="Hull kit")
+
+    html = client.get(f"/bundles/{bundle.id}/detail").text
+
+    assert '<div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="bundle-modal-title">' in html
+    assert '<h2 id="bundle-modal-title">Hull kit</h2>' in html
+    assert '<button type="button" class="modal-close" aria-label="Close">' in html

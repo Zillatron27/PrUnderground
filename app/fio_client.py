@@ -39,41 +39,57 @@ class FIOClient:
         else:
             raise FIOError(f"FIO API error: {response.status_code}")
 
+    async def _get_list(self, endpoint: str) -> list[dict]:
+        """GET an endpoint that answers with a JSON array; no content is an empty list."""
+        data = await self._get(endpoint)
+        if not data:
+            return []
+        if not isinstance(data, list):
+            raise FIOError(f"FIO answered {endpoint} with a {type(data).__name__}, not a list")
+        return data
+
+    async def _get_object(self, endpoint: str) -> Optional[dict]:
+        """GET an endpoint that answers with a JSON object, or None for no content."""
+        data = await self._get(endpoint)
+        if data is not None and not isinstance(data, dict):
+            raise FIOError(f"FIO answered {endpoint} with a {type(data).__name__}, not an object")
+        return data
+
     # --- Public Endpoints (no auth required) ---
 
     async def get_all_materials(self) -> list[dict]:
         """Get all materials in the game."""
-        return await self._get("/material/allmaterials") or []
+        return await self._get_list("/material/allmaterials")
 
     async def get_all_planets(self) -> list[dict]:
         """Get all planets in the game."""
-        return await self._get("/planet/allplanets") or []
+        return await self._get_list("/planet/allplanets")
 
     async def get_exchange_all(self) -> list[dict]:
         """Get all exchange data with current prices."""
-        return await self._get("/exchange/all") or []
+        return await self._get_list("/exchange/all")
 
     # --- Authenticated Endpoints ---
 
     async def get_user_sites(self, username: str) -> list[dict]:
         """Get user's sites with full building details."""
-        return await self._get(f"/sites/{username}") or []
+        return await self._get_list(f"/sites/{username}")
 
     async def get_user_info(self, username: str) -> Optional[dict]:
         """Get user info including company code/name."""
-        return await self._get(f"/user/{username}")
+        return await self._get_object(f"/user/{username}")
 
     async def get_user_production(self, username: str) -> list[dict]:
         """Get user's production lines."""
-        return await self._get(f"/production/{username}") or []
+        return await self._get_list(f"/production/{username}")
 
     async def get_user_storage(self, username: str) -> list[dict]:
         """Get user's storage (warehouses, base stores, ship stores, etc.)."""
-        return await self._get(f"/storage/{username}") or []
+        return await self._get_list(f"/storage/{username}")
 
     async def get_user_warehouses(self, username: str) -> list[dict]:
         """Get user's rented warehouse locations with names."""
-        return await self._get(f"/sites/warehouses/{username}") or []
+        return await self._get_list(f"/sites/warehouses/{username}")
 
     async def get_key_owner(self) -> str:
         """
@@ -135,8 +151,8 @@ def extract_active_production(production_lines: list[dict]) -> set[str]:
 def extract_storage_locations(
     storages: list[dict],
     sites: list[dict],
-    warehouses: list[dict] = None,
-    cx_station_names: set[str] = None,
+    warehouses: Optional[list[dict]] = None,
+    cx_station_names: Optional[set[str]] = None,
 ) -> list[dict]:
     """
     Extract storage locations with human-readable names.
@@ -208,7 +224,7 @@ def extract_storage_locations(
         # StorageItem Type is INVENTORY, BLOCKED (blocked/reserved space) or
         # SHIPMENT (an in-transit shipment package); the last two are not
         # sellable stock. An item without a Type is not counted either.
-        items = {}
+        items: dict[str, int] = {}
         for item in storage.get("StorageItems", []):
             if item.get("Type") != SELLABLE_STORAGE_ITEM_TYPE:
                 continue

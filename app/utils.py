@@ -15,7 +15,7 @@ def clean_str(val: Optional[str]) -> Optional[str]:
     return val.strip()
 
 
-def format_price(listing, cx_prices: dict = None) -> str:
+def format_price(listing, cx_prices: Optional[dict] = None) -> str:
     """
     Format a listing's price for display.
 

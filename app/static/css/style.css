@@ -1923,7 +1923,10 @@ html.force-desktop .nav-links {
     #bundles-table .btn-sm,
     .profile-listings .listings-table,
     .profile-listings .listings-table th,
-    .profile-listings .badge {
+    .profile-listings .badge,
+    .profile-bundles .listings-table,
+    .profile-bundles .listings-table th,
+    .profile-bundles .btn-sm {
         font-size: 11px;
     }
 

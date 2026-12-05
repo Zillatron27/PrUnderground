@@ -103,28 +103,6 @@ async def sync_exchange_prices(db: Session) -> tuple[int, int]:
     return inserted, updated
 
 
-def get_cx_price(db: Session, ticker: str, exchange_code: str) -> Optional[float]:
-    """
-    Get the CX ask price for a material at a specific exchange.
-
-    Args:
-        db: Database session
-        ticker: Material ticker (e.g., "RAT")
-        exchange_code: Exchange code (e.g., "NC1")
-
-    Returns:
-        The ask price or None if not found
-    """
-    exchange = db.query(Exchange).filter(
-        Exchange.material_ticker == ticker,
-        Exchange.exchange_code == exchange_code
-    ).first()
-
-    if exchange and exchange.price_ask:
-        return exchange.price_ask
-    return None
-
-
 def get_cx_prices_bulk(db: Session) -> dict[tuple[str, str], float]:
     """
     Get all CX prices as a lookup dict.
@@ -185,26 +163,3 @@ def get_sync_age_string(db: Session) -> str:
     else:
         days = int(seconds / 86400)
         return f"{days}d ago"
-
-
-def calculate_cx_price(
-    base_price: float,
-    offset: float,
-    is_absolute: bool
-) -> float:
-    """
-    Calculate the actual price from CX base + offset.
-
-    Args:
-        base_price: The CX ask price
-        offset: The offset value (percentage or absolute)
-        is_absolute: True for absolute offset, False for percentage
-
-    Returns:
-        The calculated price
-    """
-    if is_absolute:
-        return base_price + offset
-    else:
-        # Percentage offset
-        return base_price * (1 + offset / 100)

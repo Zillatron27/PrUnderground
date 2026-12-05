@@ -80,42 +80,6 @@ class ImportResult:
 # --- Export Functions ---
 
 
-def export_listings(user: User) -> dict:
-    """Export user's listings to JSON format."""
-    listings_data = []
-    for listing in user.listings:
-        listings_data.append(_listing_to_dict(listing))
-
-    return {
-        "type": "prunderground-listings",
-        "version": SCHEMA_VERSION,
-        "exported_at": datetime.utcnow().isoformat() + "Z",
-        "user": {
-            "fio_username": user.fio_username,
-            "company_code": user.company_code,
-        },
-        "listings": listings_data,
-    }
-
-
-def export_bundles(user: User) -> dict:
-    """Export user's bundles to JSON format."""
-    bundles_data = []
-    for bundle in user.bundles:
-        bundles_data.append(_bundle_to_dict(bundle))
-
-    return {
-        "type": "prunderground-bundles",
-        "version": SCHEMA_VERSION,
-        "exported_at": datetime.utcnow().isoformat() + "Z",
-        "user": {
-            "fio_username": user.fio_username,
-            "company_code": user.company_code,
-        },
-        "bundles": bundles_data,
-    }
-
-
 def export_backup(user: User) -> dict:
     """Export full user backup (profile + listings + bundles) to JSON format."""
     listings_data = []

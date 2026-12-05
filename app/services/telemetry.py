@@ -2,7 +2,6 @@
 
 import logging
 from datetime import date, datetime, timedelta
-from typing import Optional
 
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -47,43 +46,6 @@ def increment_stat(db: Session, metric: str, amount: int = 1) -> None:
     except Exception as e:
         logger.error(f"Failed to increment stat {metric}: {e}")
         db.rollback()
-
-
-def get_stats_for_period(
-    db: Session,
-    start_date: date,
-    end_date: date,
-    metrics: Optional[list[str]] = None
-) -> dict[str, dict[date, int]]:
-    """
-    Get stats for a date range, grouped by metric.
-
-    Args:
-        db: Database session
-        start_date: Start of period (inclusive)
-        end_date: End of period (inclusive)
-        metrics: Optional list of metric names to filter
-
-    Returns:
-        Dict mapping metric -> (date -> value)
-    """
-    query = db.query(UsageStats).filter(
-        UsageStats.date >= start_date,
-        UsageStats.date <= end_date
-    )
-
-    if metrics:
-        query = query.filter(UsageStats.metric.in_(metrics))
-
-    stats = query.all()
-
-    result: dict[str, dict[date, int]] = {}
-    for stat in stats:
-        if stat.metric not in result:
-            result[stat.metric] = {}
-        result[stat.metric][stat.date] = stat.value
-
-    return result
 
 
 def get_total_for_period(

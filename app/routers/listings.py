@@ -9,7 +9,7 @@ from sqlalchemy import case
 from ..database import get_db
 from ..models import Bundle, Exchange, User, Listing, PriceType
 from ..services.fio_lookup import load_production_suggestions, load_storage_locations
-from ..services.material_sync import get_all_materials_from_db, get_material_categories, get_material_category_map
+from ..services.material_sync import get_all_materials_from_db, get_material_category_map
 from ..services.planet_sync import get_all_locations_from_db
 from ..schemas import ListingImport, validate_form
 from ..utils import (

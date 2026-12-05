@@ -150,18 +150,6 @@ def get_all_materials_from_db(db: Session, category: Optional[str] = None) -> li
     ]
 
 
-def get_material_categories(db: Session) -> list[str]:
-    """Get list of unique category names from materials table."""
-    categories = (
-        db.query(Material.category_name)
-        .filter(Material.category_name.isnot(None))
-        .distinct()
-        .order_by(Material.category_name)
-        .all()
-    )
-    return [c[0] for c in categories]
-
-
 def get_material_category_map(db: Session) -> dict[str, str]:
     """
     Get a mapping of material ticker -> category_name.

@@ -1926,8 +1926,36 @@ html.force-desktop .nav-links {
     .profile-listings .badge,
     .profile-bundles .listings-table,
     .profile-bundles .listings-table th,
-    .profile-bundles .btn-sm {
+    .profile-bundles .btn-sm,
+    .my-bundles .listings-table,
+    .my-bundles .listings-table th:not(.col-actions),
+    .my-bundles .btn-sm,
+    .my-bundles .badge {
         font-size: 11px;
+    }
+
+    /* The dashboard's bundles table needs its width back for that: 2px cell
+       padding instead of 4px, except either side of the quantity's status
+       mark, and narrower padding inside its buttons and badges. */
+    .my-bundles .listings-table th,
+    .my-bundles .listings-table td {
+        padding: 2px;
+    }
+
+    .my-bundles .listings-table .col-name {
+        padding-right: 4px;
+    }
+
+    .my-bundles .listings-table .col-quantity {
+        padding-left: 4px;
+    }
+
+    .my-bundles .btn-sm {
+        padding: 2px 4px;
+    }
+
+    .my-bundles .badge {
+        padding: 1px 3px;
     }
 
     /* Override min-width on qty-cell for narrow */

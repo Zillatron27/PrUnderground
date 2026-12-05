@@ -2,13 +2,14 @@
 
 import logging
 import os
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Form
 from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
+from ..clock import utc_now
 from ..database import get_db
 from ..csrf import verify_csrf
 from ..models import User, Listing, Bundle, UsageStats
@@ -50,7 +51,7 @@ async def admin_stats(
     active_users_month = stats["month"].get(Metrics.ACTIVE_USERS_DAILY, 0)
 
     # Get recent daily stats for chart data
-    today = date.today()
+    today = utc_now().date()
     chart_data = []
     for i in range(30):
         d = today - timedelta(days=29 - i)

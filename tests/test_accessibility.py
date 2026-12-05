@@ -164,3 +164,21 @@ def test_home_page_headings_do_not_skip_a_level(client: TestClient) -> None:
     levels = [int(level) for level in re.findall(r"<h([1-6])[ >]", html)]
     assert levels[0] == 1 and levels.count(1) == 1
     assert all(later - earlier <= 1 for earlier, later in zip(levels, levels[1:]))
+
+
+def test_narrow_quantities_carry_their_status_in_words(client: TestClient, db: Session) -> None:
+    user = make_user(db, "alice")
+    add_listing(db, user, material_ticker="FE", quantity=0)
+    add_listing(db, user, material_ticker="AL", quantity=5)
+    add_listing(db, user, material_ticker="SI", quantity=500)
+    add_listing(db, user, material_ticker="CU")
+
+    html = client.get("/u/alice").text
+
+    narrow = re.findall(r'<span class="qty-value (qty-\w+) show-narrow">(.*?)</span>\s*</td>', html, re.S)
+    assert sorted(narrow) == sorted([
+        ("qty-out", '0<span class="visually-hidden">, out of stock</span>'),
+        ("qty-low", '5<span class="visually-hidden">, low stock</span>'),
+        ("qty-ok", '500<span class="visually-hidden">, in stock</span>'),
+        ("qty-neutral", "—"),
+    ])

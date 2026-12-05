@@ -1,4 +1,4 @@
-{% from "macros/responsive.html" import material_ticker, price_display, cx_location, date_display, dashboard_qty, status_badge, status_dot, quantity_display, qty_status_class %}
+{% from "macros/responsive.html" import material_ticker, price_display, cx_location, date_display, dashboard_qty, status_badge, status_dot, quantity_display, qty_status_class, status_words %}
 {% for listing in listings %}
 {% set is_expired = listing.expires_at and listing.expires_at < now %}
 <tr class="{% if is_expired %}listing-expired{% endif %}" data-listing-id="{{ listing.id }}">
@@ -22,7 +22,7 @@
                 <small class="inventory-detail hide-medium">{{ breakdown }}</small>
             </span>
             <span class="qty-value {{ qty_status_class(get_stock_status(listing)) }} show-narrow" title="{{ breakdown_title }}">
-                {{ dashboard_qty(inv.available) }}
+                {{ dashboard_qty(inv.available) }}{{ status_words(get_stock_status(listing)) }}
             </span>
         {% else %}
             {{ quantity_display(listing) }}

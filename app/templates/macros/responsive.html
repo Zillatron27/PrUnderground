@@ -159,6 +159,17 @@
 {%- endmacro %}
 
 {#
+    The status in words, for screen readers, inside the narrow view's
+    coloured quantity (whose status column is hidden). Nothing when there is
+    no status.
+#}
+{% macro status_words(status) -%}
+{%- set words = {'out': 'out of stock', 'low': 'low stock', 'in_stock': 'in stock',
+                 'mto': 'made to order', 'unlimited': 'unlimited'}.get(status) -%}
+{%- if words %}<span class="visually-hidden">, {{ words }}</span>{% endif -%}
+{%- endmacro %}
+
+{#
     Quantity display with stock status
     Shows the listing's effective quantity: FIO-derived when linked to a
     storage, typed-in otherwise (Listing.effective_quantity).
@@ -174,6 +185,7 @@
 </span>
 <span class="qty-value {{ qty_class_narrow }} show-narrow">
     {%- if qty is not none -%}{{ '{:,}'.format(qty) }}{%- else -%}—{%- endif -%}
+    {{- status_words(status) -}}
 </span>
 {%- endmacro %}
 
@@ -257,15 +269,15 @@
 {%- if bundle.stock_mode.value == 'unlimited' -%}
     {# Wide/Medium: neutral ∞, Narrow: colored ∞ #}
     <span class="qty-value qty-neutral hide-narrow">∞</span>
-    <span class="qty-value qty-unlimited show-narrow">∞</span>
+    <span class="qty-value qty-unlimited show-narrow">∞{{ status_words('unlimited') }}</span>
 {%- elif bundle.stock_mode.value == 'made_to_order' -%}
     {# Show (X) or (X ready) with tooltip #}
     {%- if bundle.ready_quantity -%}
         <span class="qty-value qty-neutral hide-narrow" title="{{ bundle.ready_quantity }} units ready to ship">({{ bundle.ready_quantity }})</span>
-        <span class="qty-value qty-mto show-narrow" title="{{ bundle.ready_quantity }} units ready to ship">({{ bundle.ready_quantity }})</span>
+        <span class="qty-value qty-mto show-narrow" title="{{ bundle.ready_quantity }} units ready to ship">({{ bundle.ready_quantity }}){{ status_words('mto') }}</span>
     {%- else -%}
         <span class="qty-value qty-neutral hide-narrow" title="Made to order - contact seller">—</span>
-        <span class="qty-value qty-mto show-narrow" title="Made to order - contact seller">—</span>
+        <span class="qty-value qty-mto show-narrow" title="Made to order - contact seller">—{{ status_words('mto') }}</span>
     {%- endif -%}
 {%- elif bundle.stock_mode.value == 'fio_sync' -%}
     {%- set qty = bundle.available_quantity -%}
@@ -275,7 +287,7 @@
             <span class="hide-medium">{{ '{:,}'.format(qty) }}</span>
             <span class="show-medium">{{ condense_number(qty) }}</span>
         </span>
-        <span class="qty-value {{ qty_class_narrow }} show-narrow">{{ condense_number(qty) }}</span>
+        <span class="qty-value {{ qty_class_narrow }} show-narrow">{{ condense_number(qty) }}{{ status_words(status) }}</span>
     {%- else -%}
         —
     {%- endif -%}
@@ -287,7 +299,7 @@
             <span class="hide-medium">{{ '{:,}'.format(bundle.quantity) }}</span>
             <span class="show-medium">{{ condense_number(bundle.quantity) }}</span>
         </span>
-        <span class="qty-value {{ qty_class_narrow }} show-narrow">{{ condense_number(bundle.quantity) }}</span>
+        <span class="qty-value {{ qty_class_narrow }} show-narrow">{{ condense_number(bundle.quantity) }}{{ status_words(status) }}</span>
     {%- else -%}
         —
     {%- endif -%}

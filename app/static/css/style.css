@@ -3426,6 +3426,53 @@ html.force-desktop .nav-links {
     .listings-table .copy-btn {
         display: none;
     }
+
+    /* Status without colour. With the status column hidden, the quantity's
+       colour carries the status, so a small copy of the status dot's shape
+       (circle, triangle, cross, diamond) is drawn just before the number.
+       It sits in the 8px gap the cell paddings leave between columns,
+       positioned absolutely, so it takes no column width whatever the data.
+       Unlimited needs none: its quantity is the "∞" symbol. */
+    .qty-value.qty-ok,
+    .qty-value.qty-low,
+    .qty-value.qty-out,
+    .qty-value.qty-mto {
+        position: relative;
+    }
+
+    .qty-value.qty-ok::before,
+    .qty-value.qty-low::before,
+    .qty-value.qty-out::before,
+    .qty-value.qty-mto::before {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: -7px;
+        width: 6px;
+        height: 6px;
+        margin-top: -3px;
+    }
+
+    .qty-value.qty-ok::before {
+        border-radius: 50%;
+        background: var(--status-ok);
+    }
+
+    .qty-value.qty-low::before {
+        background: var(--status-low);
+        clip-path: polygon(50% 0, 100% 100%, 0 100%);
+    }
+
+    .qty-value.qty-out::before {
+        background:
+            linear-gradient(45deg, transparent 38%, var(--status-out) 38% 62%, transparent 62%),
+            linear-gradient(-45deg, transparent 38%, var(--status-out) 38% 62%, transparent 62%);
+    }
+
+    .qty-value.qty-mto::before {
+        background: var(--status-mto);
+        clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+    }
 }
 
 /* ========================================

@@ -1143,12 +1143,16 @@ textarea.discord-preview {
     border-bottom: 1px solid var(--border-subtle);
 }
 
+/* A username is one unbroken word of up to 50 characters, wider than a
+   narrow screen in these capitals, so it may wrap anywhere rather than push
+   the page sideways. Names that fit are unaffected. */
 .profile-header h1 {
     font-size: var(--text-xl);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     margin-bottom: var(--space-xs);
+    overflow-wrap: anywhere;
 }
 
 .company-name {
@@ -3626,13 +3630,19 @@ html.force-desktop .nav-links {
    Seller Contact Info (Browse + Profile)
    ======================================== */
 
+/* Label, value, copy button. A managing director's name can be 100
+   characters, so on a narrow screen the value gives way with an ellipsis,
+   down to a 3em floor, the way free text in the tables does (cell-squeeze);
+   its title and copy button keep it whole. */
 .contact-item {
-    display: inline-flex;
+    display: inline-grid;
+    grid-template-columns: max-content minmax(auto, max-content) max-content;
     align-items: center;
     gap: 3px;
     font-size: var(--text-xs);
     color: var(--text-secondary);
     white-space: nowrap;
+    max-width: 100%;
 }
 
 .contact-label {
@@ -3641,6 +3651,9 @@ html.force-desktop .nav-links {
 
 .contact-value {
     color: var(--text-primary);
+    min-width: 3em;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .copy-btn {

@@ -3475,6 +3475,66 @@ html.force-desktop .nav-links {
         max-width: 0;
         width: 100%;
     }
+
+    /* The dashboard's listings table is too wide here too, at its 10px
+       text, which cut off Delete at the narrow end. It tightens the same
+       way: 2px cell padding (4px either side of the quantity's status mark),
+       narrower padding in its buttons, badges and copy buttons, and a 2px
+       gap beside each copy button. */
+    .my-listings .listings-table th,
+    .my-listings .listings-table td {
+        padding: 2px;
+    }
+
+    .my-listings .listings-table .col-material {
+        padding-right: 4px;
+    }
+
+    .my-listings .listings-table .col-quantity {
+        padding-left: 4px;
+    }
+
+    .my-listings .btn-sm {
+        padding: 2px 4px;
+    }
+
+    .my-listings .badge {
+        padding: 1px 3px;
+    }
+
+    .my-listings .field-copyable {
+        gap: 2px;
+    }
+
+    .my-listings .copy-btn {
+        padding: 1px 2px;
+    }
+
+    /* Its location column takes the width the others leave, and a long
+       location name is cut with an ellipsis. The name never gets less than
+       2.4em, the width of the widest exchange code ("MOR"), so a code such
+       as ANT or MOR always shows in full. The name only shrinks, never
+       grows, so the copy button stays beside it at its own size. */
+    .my-listings .listings-table .col-location {
+        width: 100%;
+    }
+
+    .my-listings .col-location .field-copyable {
+        display: flex;
+    }
+
+    .my-listings .col-location .field-copyable > span {
+        flex: 1 1 0;
+        width: 0;
+        min-width: 2.4em;
+        max-width: max-content;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .my-listings .col-location .copy-btn {
+        flex-shrink: 0;
+    }
 }
 
 /* Narrow viewport: hide status column entirely, show colored qty */

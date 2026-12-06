@@ -142,7 +142,7 @@
                 {% for bundle in bundles %}
                 {% set is_expired = bundle.expires_at and bundle.expires_at < now %}
                 <tr class="{% if is_expired %}listing-expired{% endif %}">
-                    <td class="col-name" title="{{ bundle.name }}"><strong>{{ bundle.name }}</strong></td>
+                    <td class="col-name" title="{{ bundle.name }}"><span class="cell-squeeze"><strong class="cell-squeeze-text">{{ bundle.name }}</strong></span></td>
                     <td class="col-status">
                         <span class="status-wide">{{ bundle_status_badge(bundle) }}</span>
                         <span class="status-medium">{{ bundle_status_dot(bundle) }}</span>

@@ -39,11 +39,13 @@
     Shows MD name if set, otherwise FIO username. Copy button copies the displayed name.
     Desktop: [CORP] Name [copy]
     Medium/Narrow: Name [copy]
+    In narrow tables a long name gives way with an ellipsis (cell-squeeze);
+    the title and the copy button keep the full value.
 #}
 {% macro seller_display(user) -%}
 {%- set display_name = user.managing_director or user.fio_username -%}
-<span class="field-copyable">
-<a href="/u/{{ user.fio_username }}">
+<span class="field-copyable cell-squeeze">
+<a href="/u/{{ user.fio_username }}" class="cell-squeeze-text" title="{% if user.company_code %}[{{ user.company_code }}] {% endif %}{{ display_name }}">
     {%- if user.company_code %}<span class="hide-medium">[{{ user.company_code }}] </span>{% endif -%}
     {{ display_name }}
 </a>
@@ -57,12 +59,15 @@
     CX location display
     Desktop: Full name (Moria Station)
     Medium/Narrow: Abbreviation (MOR)
+    In narrow tables a long name gives way with an ellipsis (cell-squeeze);
+    the title and the copy button keep the full value.
 #}
 {% macro cx_location(location) -%}
 {%- if location -%}
-<span class="field-copyable">
-    <span class="hide-medium">{{ location }}</span>
-    <span class="show-medium">{{ CX_ABBREV.get(location, location) }}</span>
+<span class="field-copyable cell-squeeze">
+    <span class="hide-medium cell-squeeze-text" title="{{ location }}">{{ location }}</span>
+    {#- An exchange code (ANT, MOR...) is never cut; any other location is free text. #}
+    <span class="show-medium{% if location not in CX_ABBREV %} cell-squeeze-text{% endif %}" title="{{ location }}">{{ CX_ABBREV.get(location, location) }}</span>
     <button type="button" class="copy-btn" data-copy="{{ location }}" title="Copy location" aria-label="Copy location">
         <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false"><path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 010 1.5h-1.5a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-1.5a.75.75 0 011.5 0v1.5A1.75 1.75 0 019.25 16h-7.5A1.75 1.75 0 010 14.25zM5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0114.25 11h-7.5A1.75 1.75 0 015 9.25zm1.75-.25a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-7.5a.25.25 0 00-.25-.25z"/></svg>
     </button>

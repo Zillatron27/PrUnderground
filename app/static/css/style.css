@@ -3827,6 +3827,31 @@ html.force-desktop .nav-links {
     gap: 4px;
 }
 
+/* Free text in listings and bundles tables (seller, bundle name, a location
+   that is not an exchange code) stays on one line and gives way with an
+   ellipsis when the table is short of width, so a long name can never push
+   the table past its wrapper or make a row taller. The text sits in a grid
+   track that wants the text's full width but can shrink to a 3em floor, so
+   a few letters always show. The table's automatic layout gives every
+   column its full width when there is room, and when there is not it takes
+   the shortfall from the columns that can shrink, that is from this text
+   alone: buttons, copy buttons, badges, tiles, quantities, prices and
+   exchange codes (not marked cell-squeeze-text) keep their size. The title
+   and the copy button still give the full value. */
+.listings-table .cell-squeeze {
+    display: inline-grid;
+    grid-auto-flow: column;
+    grid-template-columns: minmax(auto, max-content);
+    align-items: center;
+}
+
+.listings-table .cell-squeeze-text {
+    min-width: 3em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 /* ========================================
    Collapsible Filter Section (Feature 2)
    ======================================== */

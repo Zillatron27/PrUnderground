@@ -1,0 +1,86 @@
+"""
+Free text in the listings and bundles tables (seller, bundle name, location)
+is marked to give way with an ellipsis in narrow layouts, and keeps its full
+value reachable: a title on the text or its cell, and a copy button with the
+whole value. Exchange codes are never marked, so they are never cut. The
+layout itself is checked in a browser; this checks the markup it relies on.
+"""
+
+import html as html_lib
+import re
+from datetime import datetime, timedelta
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.models import User
+
+from .conftest import add_bundle, add_listing, log_in_as, make_user, table_body
+
+LONG_NAME = "Maximilian Featherstonehaugh Worthington the Third of the Outer Rim Trading Consortium and Logistics"
+LONG_LOCATION = "Free text pickup: ask in Discord near the gateway."
+LONG_BUNDLE = "Complete starter base kit with habitation, farms, food processors, extra consumables and spare ships"
+
+SQUEEZE_TEXT = re.compile(r'<(\w+) [^>]*class="[^"]*\bcell-squeeze-text\b[^"]*"[^>]*>')
+
+
+def _long_seller(db: Session) -> User:
+    user = make_user(db, "longseller")
+    user.managing_director = LONG_NAME
+    user.company_code = "ABCDEFGHIJ"
+    db.commit()
+    add_listing(db, user, quantity=5, location=LONG_LOCATION)
+    add_listing(db, user, material_ticker="FE", quantity=5, location="Moria Station")
+    add_bundle(db, user, name=LONG_BUNDLE, location=LONG_LOCATION,
+               expires_at=datetime.now() + timedelta(days=5))
+    return user
+
+
+def _squeezed_values(body: str) -> list[str]:
+    """The full value each ellipsis-able text offers: its own title, or its cell's."""
+    values = []
+    for match in SQUEEZE_TEXT.finditer(body):
+        tag = match.group(0)
+        title = re.search(r'title="([^"]*)"', tag)
+        if title is None:
+            cell = body[: match.start()].rsplit("<td", 1)[1]
+            title = re.search(r'title="([^"]*)"', cell.split(">", 1)[0])
+        assert title is not None, f"ellipsis-able text without a title: {tag}"
+        values.append(html_lib.unescape(title.group(1)))
+    return values
+
+
+def test_browse_tables_give_every_free_text_its_full_value(client: TestClient, db: Session) -> None:
+    _long_seller(db)
+
+    listings = table_body(client.get("/listings/").text)
+    bundles = table_body(client.get("/bundles/").text)
+
+    assert f"[ABCDEFGHIJ] {LONG_NAME}" in _squeezed_values(listings)
+    assert LONG_LOCATION in _squeezed_values(listings)
+    assert LONG_BUNDLE in _squeezed_values(bundles)
+    assert LONG_LOCATION in _squeezed_values(bundles)
+    # The copy buttons still copy the whole value, not what is shown.
+    assert f'data-copy="{LONG_NAME}"' in listings
+    assert f'data-copy="{LONG_LOCATION}"' in listings
+
+
+def test_owner_tables_give_every_free_text_its_full_value(client: TestClient, db: Session) -> None:
+    user = _long_seller(db)
+    log_in_as(client, user)
+
+    for page in ("/dashboard", f"/u/{user.fio_username}"):
+        html = client.get(page).text
+        values = _squeezed_values(html.split("<tbody", 1)[1])
+        assert LONG_LOCATION in values, page
+        assert LONG_BUNDLE in values, page
+
+
+def test_exchange_codes_are_never_cut(client: TestClient, db: Session) -> None:
+    _long_seller(db)
+
+    body = table_body(client.get("/listings/").text)
+
+    code = re.search(r'<span class="([^"]*)" title="Moria Station">MOR</span>', body)
+    assert code is not None
+    assert "cell-squeeze-text" not in code.group(1)

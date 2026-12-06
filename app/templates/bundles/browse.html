@@ -67,7 +67,7 @@
             {% for bundle in bundles %}
             <tr>
                 <td class="col-seller">{{ seller_display(bundle.user) }}</td>
-                <td class="col-name" title="{{ bundle.name }}"><strong>{{ bundle.name }}</strong></td>
+                <td class="col-name" title="{{ bundle.name }}"><span class="cell-squeeze"><strong class="cell-squeeze-text">{{ bundle.name }}</strong></span></td>
                 <td class="col-status">
                     <span class="status-wide">{{ bundle_status_badge(bundle) }}</span>
                     <span class="status-medium">{{ bundle_status_dot(bundle) }}</span>

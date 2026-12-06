@@ -2855,7 +2855,15 @@ html.force-desktop .nav-links {
     cursor: pointer;
     text-shadow: 1px 1px 1px rgba(0,0,0,0.5);
     text-decoration: none;
-    min-width: 32px;
+    /* Every tile is as wide as a three-letter ticker in its own monospace
+       font (3ch plus the 12px of side padding), so one- and two-letter
+       tickers make tiles of the same shape, centred. It is a minimum, so a
+       longer ticker would widen its tile rather than be cut. A font's "ch"
+       can be a hair narrower than its letters, which would leave three-letter
+       tiles a fraction wider, so the width is rounded up to a whole pixel;
+       browsers without round() use the unrounded width. */
+    min-width: calc(3ch + 12px);
+    min-width: round(up, 3ch + 12px, 1px);
     text-align: center;
 }
 

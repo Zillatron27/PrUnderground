@@ -2769,9 +2769,13 @@ html.force-desktop .nav-links {
     margin-bottom: var(--space-md);
 }
 
+/* minmax(0, 1fr) and overflow-wrap: a seller username is one unbroken word
+   of up to 50 characters, which would otherwise widen its column past the
+   dialog; it wraps instead. Ordinary values are unaffected. */
 .bundle-meta {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-wrap: anywhere;
     gap: var(--space-sm);
     margin-bottom: var(--space-md);
 }

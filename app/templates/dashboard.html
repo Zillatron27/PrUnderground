@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros/responsive.html" import material_ticker, quantity_display, status_badge, status_dot, price_display, cx_location, bundle_price_display, bundle_quantity_display, bundle_status_badge, bundle_status_dot, date_display, long_word %}
+{% from "macros/responsive.html" import material_ticker, quantity_display, status_badge, status_dot, price_display, cx_location, bundle_price_display, bundle_quantity_display, bundle_status_badge, bundle_status_dot, date_display, long_word, type_badges %}
 
 {% block content %}
 <div class="dashboard">
@@ -79,20 +79,7 @@
                         <td class="col-quantity qty-cell">{{ quantity_display(listing) }}</td>
                         <td class="col-price">{{ price_display(listing, cx_prices) }}</td>
                         <td class="col-location">{{ cx_location(listing.storage_name or listing.location) }}</td>
-                        <td class="col-type">
-                            <span class="badge badge-{{ listing.listing_type.value }}">
-                                {{ listing.listing_type.value }}
-                            </span>
-                            {% if listing.expires_at %}
-                                {% if is_expired %}
-                                <span class="badge badge-expired">Expired</span>
-                                {% else %}
-                                <span class="expiry-info hide-medium">
-                                    expires {{ listing.expires_at.strftime('%d %b') }}
-                                </span>
-                                {% endif %}
-                            {% endif %}
-                        </td>
+                        <td class="col-type">{{ type_badges(listing, is_expired) }}</td>
                         <td class="col-notes notes-cell" {% if listing.notes %}title="{{ listing.notes }}"{% endif %}>
                             {{ listing.notes or '—' }}
                         </td>
@@ -151,20 +138,7 @@
                     <td class="col-quantity">{{ bundle_quantity_display(bundle) }}</td>
                     <td class="col-price">{{ bundle_price_display(bundle) }}</td>
                     <td class="col-location">{{ cx_location(bundle.location) }}</td>
-                    <td class="col-type">
-                        <span class="badge badge-{{ bundle.listing_type.value }}">
-                            {{ bundle.listing_type.value }}
-                        </span>
-                        {% if bundle.expires_at %}
-                            {% if is_expired %}
-                            <span class="badge badge-expired">Expired</span>
-                            {% else %}
-                            <span class="expiry-info hide-medium">
-                                expires {{ bundle.expires_at.strftime('%d %b') }}
-                            </span>
-                            {% endif %}
-                        {% endif %}
-                    </td>
+                    <td class="col-type">{{ type_badges(bundle, is_expired) }}</td>
                     <td class="col-updated">{{ date_display(bundle.updated_at) }}</td>
                     <td class="col-actions actions">
                         <a href="/bundles/{{ bundle.id }}/edit" class="btn btn-sm btn-edit">Edit</a>

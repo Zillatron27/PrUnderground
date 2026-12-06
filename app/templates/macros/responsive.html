@@ -44,6 +44,22 @@
 {%- endmacro %}
 
 {#
+    Type cell of the owner's listings and bundles: the listing type, and for
+    an expiring one the date. Once expired it shows only the Expired badge;
+    only special ones expire, and the type beside it would add nothing.
+#}
+{% macro type_badges(item, is_expired) -%}
+{%- if is_expired -%}
+<span class="badge badge-expired">Expired</span>
+{%- else -%}
+<span class="badge badge-{{ item.listing_type.value }}">{{ item.listing_type.value }}</span>
+{%- if item.expires_at %}
+<span class="expiry-info hide-medium">expires {{ item.expires_at.strftime('%d %b') }}</span>
+{%- endif -%}
+{%- endif -%}
+{%- endmacro %}
+
+{#
     Seller display with optional corp code
     Shows MD name if set, otherwise FIO username. Copy button copies the displayed name.
     Desktop: [CORP] Name [copy]

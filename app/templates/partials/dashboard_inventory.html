@@ -1,4 +1,4 @@
-{% from "macros/responsive.html" import material_ticker, price_display, cx_location, date_display, dashboard_qty, status_badge, status_dot, quantity_display, qty_status_class, status_words %}
+{% from "macros/responsive.html" import material_ticker, price_display, cx_location, date_display, dashboard_qty, status_badge, status_dot, quantity_display, qty_status_class, status_words, type_badges %}
 {% for listing in listings %}
 {% set is_expired = listing.expires_at and listing.expires_at < now %}
 <tr class="{% if is_expired %}listing-expired{% endif %}" data-listing-id="{{ listing.id }}">
@@ -30,20 +30,7 @@
     </td>
     <td class="col-price">{{ price_display(listing, cx_prices) }}</td>
     <td class="col-location">{{ cx_location(listing.storage_name or listing.location) }}</td>
-    <td class="col-type">
-        <span class="badge badge-{{ listing.listing_type.value }}">
-            {{ listing.listing_type.value }}
-        </span>
-        {% if listing.expires_at %}
-            {% if is_expired %}
-            <span class="badge badge-expired">Expired</span>
-            {% else %}
-            <span class="expiry-info hide-medium">
-                expires {{ listing.expires_at.strftime('%d %b') }}
-            </span>
-            {% endif %}
-        {% endif %}
-    </td>
+    <td class="col-type">{{ type_badges(listing, is_expired) }}</td>
     <td class="col-notes notes-cell" {% if listing.notes %}title="{{ listing.notes }}"{% endif %}>
         {{ listing.notes or '—' }}
     </td>

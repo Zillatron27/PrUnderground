@@ -3492,41 +3492,9 @@ html.force-desktop .nav-links {
         width: 100%;
     }
 
-    /* The dashboard's listings table is too wide here too, at its 10px
-       text, which cut off Delete at the narrow end. It tightens the same
-       way: 2px cell padding (4px either side of the quantity's status mark),
-       narrower padding in its buttons, badges and copy buttons, and a 2px
-       gap beside each copy button. */
-    .my-listings .listings-table th,
-    .my-listings .listings-table td {
-        padding: 2px;
-    }
-
-    .my-listings .listings-table .col-material {
-        padding-right: 4px;
-    }
-
-    .my-listings .listings-table .col-quantity {
-        padding-left: 4px;
-    }
-
-    .my-listings .btn-sm {
-        padding: 2px 4px;
-    }
-
-    .my-listings .badge {
-        padding: 1px 3px;
-    }
-
-    .my-listings .field-copyable {
-        gap: 2px;
-    }
-
-    .my-listings .copy-btn {
-        padding: 1px 2px;
-    }
-
-    /* Its location column takes the width the others leave, and a long
+    /* The dashboard's listings table takes the width it needs here from
+       its location column (its padding is tightened at every width, below):
+       the location column takes the width the others leave, and a long
        location name is cut with an ellipsis. The name never gets less than
        2.4em, the width of the widest exchange code ("MOR"), so a code such
        as ANT or MOR always shows in full. The name only shrinks, never
@@ -3550,6 +3518,66 @@ html.force-desktop .nav-links {
 
     .my-listings .col-location .copy-btn {
         flex-shrink: 0;
+    }
+}
+
+/* The dashboard's tables are wider than the others: Edit and Delete in
+   every row, the quantity's FIO stock breakdown, and from 987px its notes.
+   With long values they overflowed at every width, so the listings table
+   has tight padding everywhere: 2px in its cells (4px either side of the
+   quantity's status mark), narrower padding in its buttons, badges and copy
+   buttons, and a 2px gap beside each copy button. */
+.my-listings .listings-table th,
+.my-listings .listings-table td {
+    padding: 2px;
+}
+
+.my-listings .listings-table .col-material {
+    padding-right: 4px;
+}
+
+.my-listings .listings-table .col-quantity {
+    padding-left: 4px;
+}
+
+.my-listings .btn-sm {
+    padding: 2px 4px;
+}
+
+.my-listings .badge {
+    padding: 1px 3px;
+}
+
+.my-listings .field-copyable {
+    gap: 2px;
+}
+
+.my-listings .copy-btn {
+    padding: 1px 2px;
+}
+
+/* The bundles table has the same tight padding from 540px down (the narrow
+   table rules) and needs it up to 986px too; from 987px it fits. */
+@media (min-width: 541px) and (max-width: 986px) {
+    .my-bundles .listings-table th,
+    .my-bundles .listings-table td {
+        padding: 2px;
+    }
+
+    .my-bundles .listings-table .col-name {
+        padding-right: 4px;
+    }
+
+    .my-bundles .listings-table .col-quantity {
+        padding-left: 4px;
+    }
+
+    .my-bundles .btn-sm {
+        padding: 2px 4px;
+    }
+
+    .my-bundles .badge {
+        padding: 1px 3px;
     }
 }
 
@@ -3821,6 +3849,29 @@ html.force-desktop .nav-links {
     }
 
     .listings-table .copy-btn::after {
+        inset: -2px;
+    }
+}
+
+/* The dashboard's tables have that 2px padding at more widths (the listings
+   table at all of them, the bundles table up to 986px), so the same limits
+   apply there. */
+.my-listings .listings-table .btn-sm::before {
+    top: -2px;
+    bottom: -2px;
+}
+
+.my-listings .listings-table .copy-btn::after {
+    inset: -2px;
+}
+
+@media (min-width: 541px) and (max-width: 986px) {
+    .my-bundles .listings-table .btn-sm::before {
+        top: -2px;
+        bottom: -2px;
+    }
+
+    .my-bundles .listings-table .copy-btn::after {
         inset: -2px;
     }
 }

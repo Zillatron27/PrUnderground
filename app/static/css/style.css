@@ -3466,6 +3466,15 @@ html.force-desktop .nav-links {
     #bundles-table td {
         padding: 2px;
     }
+
+    /* The dashboard's bundles table is still too wide here at the narrow
+       end, so its name column takes only the width the other columns leave
+       (max-width: 0 drops its own claim, width: 100% gives it the rest) and
+       the name is cut with an ellipsis. */
+    .my-bundles .listings-table .col-name {
+        max-width: 0;
+        width: 100%;
+    }
 }
 
 /* Narrow viewport: hide status column entirely, show colored qty */

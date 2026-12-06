@@ -3869,6 +3869,59 @@ html.force-desktop .nav-links {
     white-space: nowrap;
 }
 
+/* A squeezed seller keeps the name a buyer needs and drops the corp code
+   first. The name comes first in flex order (shown after the code by
+   row-reverse), so when the two do not fit on one line it is the code that
+   wraps to a second line, which the one-line height hides. The name alone
+   then takes an ellipsis. With room for both, both show as before. */
+.listings-table .seller-squeeze {
+    display: flex;
+    flex-flow: row-reverse wrap;
+    justify-content: flex-end;
+    height: 1lh;
+}
+
+.listings-table .seller-name {
+    order: -1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Floors for the seller, the largest that keep every browse and profile
+   table inside its wrapper with long names, codes and locations at every
+   width (--seller-floor is the name's first 10 characters or all of a
+   shorter name, --seller-code-floor the code up to "[XXXX] "; both are set
+   per seller in the template, in ch of the monospace font):
+   - 540px and below: 3em, all the narrow tables can spare.
+   - 541px and up: the name's floor, so bundle names and locations give
+     way before the name does.
+   - 724px to 760px, where the wide layout adds full location names: the
+     bundles table holds with 6 characters at most.
+   - 800px to 986px and 1012px and up: the code's floor as well, so a code
+     of up to four letters gives way only after the bundle name and
+     location. From 987px the listings table adds the notes column and
+     needs that room back until 1012px.
+   The 1px covers rounding: a name exactly at its floor must not take an
+   ellipsis. */
+@media (min-width: 541px) {
+    .listings-table .seller-squeeze {
+        min-width: max(3em, calc(var(--seller-floor) + 1px));
+    }
+}
+
+@media (min-width: 724px) and (max-width: 760px) {
+    .listings-table .seller-squeeze {
+        min-width: max(3em, calc(min(var(--seller-floor), 6ch) + 1px));
+    }
+}
+
+@media (min-width: 800px) and (max-width: 986px), (min-width: 1012px) {
+    .listings-table .seller-squeeze {
+        min-width: max(3em, calc(var(--seller-floor) + var(--seller-code-floor) + 1px));
+    }
+}
+
 /* ========================================
    Collapsible Filter Section (Feature 2)
    ======================================== */

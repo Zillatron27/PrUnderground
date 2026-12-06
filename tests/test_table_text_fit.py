@@ -76,6 +76,24 @@ def test_owner_tables_give_every_free_text_its_full_value(client: TestClient, db
         assert LONG_BUNDLE in values, page
 
 
+def test_seller_code_gives_way_before_the_name(client: TestClient, db: Session) -> None:
+    _long_seller(db)
+    add_listing(db, make_user(db, "zillatron"), material_ticker="AL", quantity=5, location="ANT")
+
+    body = table_body(client.get("/listings/").text)
+
+    # The code and the name are separate elements, so the code can shrink
+    # away first and the name keeps the ellipsis.
+    assert '<span class="hide-medium seller-code">[ABCDEFGHIJ]&nbsp;</span>' in body
+    assert f'<span class="seller-name">{LONG_NAME}</span>' in body
+    # The name's floor is its first 10 characters, or all of a shorter name.
+    assert "--seller-floor: 10ch" in body
+    assert "--seller-floor: 9ch" in body
+    # The code's floor stops at a four-letter code, "[XXXX] ".
+    assert "--seller-code-floor: 7ch" in body
+    assert "--seller-code-floor: 0ch" in body
+
+
 def test_exchange_codes_are_never_cut(client: TestClient, db: Session) -> None:
     user = _long_seller(db)
     add_listing(db, user, material_ticker="AL", quantity=5, location="ANT")

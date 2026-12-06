@@ -106,6 +106,19 @@ def test_bundle_names_may_wrap_and_only_a_long_word_breaks_anywhere(client: Test
     assert '<strong class="cell-squeeze-text cell-long-word">Unbreakable' in body
 
 
+def test_a_location_that_can_be_cut_carries_its_hidden_floor(client: TestClient, db: Session) -> None:
+    user = _long_seller(db)
+    add_listing(db, user, material_ticker="AL", quantity=5, location="ANT")
+
+    body = table_body(client.get("/listings/").text)
+
+    # The invisible copy that keeps a station's full name whole in the wide
+    # bundles tables is hidden from screen readers; a typed exchange code,
+    # never cut, has none.
+    assert '<span class="location-floor" aria-hidden="true">Moria Station</span>' in body
+    assert '<span class="location-floor" aria-hidden="true">ANT</span>' not in body
+
+
 def test_exchange_codes_are_never_cut(client: TestClient, db: Session) -> None:
     user = _long_seller(db)
     add_listing(db, user, material_ticker="AL", quantity=5, location="ANT")

@@ -3941,6 +3941,34 @@ html.force-desktop .nav-links {
     }
 }
 
+/* From 987px, where the bundles tables show a station's full name and
+   their bundle names wrap, a location is cut only once the names have
+   wrapped as far as they can: it keeps its full width up to 18ch, a little
+   more than the longest station name ("Arclight Station"), and only a
+   longer free-text location gives way with an ellipsis. Below 987px a
+   station shows as its code, which is never cut.
+   An invisible copy of the full name (location-floor) shares the text's
+   grid column. Its overflow is left visible, so its minimum width is its
+   text's width capped by its max-width, and the column cannot shrink below
+   that. */
+.location-floor {
+    display: none;
+}
+
+@media (min-width: 987px) {
+    :is(#bundles-table, .my-bundles .listings-table, .profile-bundles .listings-table) .col-location .cell-squeeze > :not(.copy-btn) {
+        grid-area: 1 / 1;
+    }
+
+    :is(#bundles-table, .my-bundles .listings-table, .profile-bundles .listings-table) .location-floor {
+        display: block;
+        max-width: 18ch;
+        height: 0;
+        visibility: hidden;
+        white-space: nowrap;
+    }
+}
+
 /* A squeezed seller keeps the name a buyer needs and drops the corp code
    first. The name comes first in flex order (shown after the code by
    row-reverse), so when the two do not fit on one line it is the code that

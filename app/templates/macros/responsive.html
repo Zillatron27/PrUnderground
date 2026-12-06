@@ -96,6 +96,11 @@
     as the location, is never cut; any other location is free text. #}
 {%- set typed_code = location in CX_ABBREV.values() -%}
 <span class="field-copyable cell-squeeze">
+    {#- An invisible copy of the full name, which sets how far the wide
+        bundles tables may cut it (location-floor in style.css). #}
+    {%- if not typed_code %}
+    <span class="location-floor" aria-hidden="true">{{ location }}</span>
+    {%- endif %}
     <span class="hide-medium{% if not typed_code %} cell-squeeze-text{% endif %}" title="{{ location }}">{{ location }}</span>
     <span class="show-medium{% if location not in CX_ABBREV and not typed_code %} cell-squeeze-text{% endif %}" title="{{ location }}">{{ CX_ABBREV.get(location, location) }}</span>
     <button type="button" class="copy-btn" data-copy="{{ location }}" title="Copy location" aria-label="Copy location">

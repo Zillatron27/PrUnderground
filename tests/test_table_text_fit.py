@@ -77,10 +77,13 @@ def test_owner_tables_give_every_free_text_its_full_value(client: TestClient, db
 
 
 def test_exchange_codes_are_never_cut(client: TestClient, db: Session) -> None:
-    _long_seller(db)
+    user = _long_seller(db)
+    add_listing(db, user, material_ticker="AL", quantity=5, location="ANT")
 
     body = table_body(client.get("/listings/").text)
 
-    code = re.search(r'<span class="([^"]*)" title="Moria Station">MOR</span>', body)
-    assert code is not None
-    assert "cell-squeeze-text" not in code.group(1)
+    station = re.search(r'<span class="([^"]*)" title="Moria Station">MOR</span>', body)
+    typed = re.findall(r'<span class="([^"]*)" title="ANT">ANT</span>', body)
+    assert station is not None and len(typed) == 2
+    for classes in [station.group(1), *typed]:
+        assert "cell-squeeze-text" not in classes

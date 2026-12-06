@@ -3726,8 +3726,9 @@ html.force-desktop .nav-links {
     }
 }
 
-/* Narrow tables have 2px cell padding, so buttons in their rows grow only
-   2px up and down. */
+/* Narrow tables have 2px cell padding (vertical everywhere, sideways in the
+   tightest tables), so buttons in their rows grow only 2px: further would
+   reach the next row or past the cell's edge. */
 @media (max-width: 540px) {
     .listings-table .btn-sm::before {
         top: -2px;
@@ -3735,7 +3736,7 @@ html.force-desktop .nav-links {
     }
 
     .listings-table .copy-btn::after {
-        inset: -2px -3px;
+        inset: -2px;
     }
 }
 

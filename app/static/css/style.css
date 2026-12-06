@@ -3909,6 +3909,17 @@ html.force-desktop .nav-links {
     text-overflow: ellipsis;
 }
 
+/* From 776px, where bundle names wrap and rows may be taller, a code that
+   does not fit beside the name moves above it instead of being hidden, as
+   a wrapped seller looked on main: wrap-reverse stacks the code's line over
+   the name's. */
+@media (min-width: 776px) {
+    .listings-table .seller-squeeze {
+        flex-wrap: wrap-reverse;
+        height: auto;
+    }
+}
+
 /* Floors for the seller, the largest that keep every browse and profile
    table inside its wrapper with long names, codes and locations at every
    width (--seller-floor is the name's first 10 characters or all of a

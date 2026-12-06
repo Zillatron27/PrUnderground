@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros/responsive.html" import material_ticker, quantity_display, status_badge, status_dot, price_display, cx_location, bundle_price_display, bundle_quantity_display, bundle_status_badge, bundle_status_dot, date_display %}
+{% from "macros/responsive.html" import material_ticker, quantity_display, status_badge, status_dot, price_display, cx_location, bundle_price_display, bundle_quantity_display, bundle_status_badge, bundle_status_dot, date_display, long_word %}
 
 {% block content %}
 <div class="profile-page">
@@ -116,7 +116,7 @@
             <tbody>
                 {% for bundle in bundles %}
                 <tr>
-                    <td class="col-name" title="{{ bundle.name }}"><span class="cell-squeeze"><strong class="cell-squeeze-text">{{ bundle.name }}</strong></span></td>
+                    <td class="col-name" title="{{ bundle.name }}"><span class="cell-squeeze wrap-when-wide"><strong class="cell-squeeze-text{{ long_word(bundle.name) }}">{{ bundle.name }}</strong></span></td>
                     <td class="col-status">
                         <span class="status-wide">{{ bundle_status_badge(bundle) }}</span>
                         <span class="status-medium">{{ bundle_status_dot(bundle) }}</span>

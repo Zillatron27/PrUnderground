@@ -3869,6 +3869,27 @@ html.force-desktop .nav-links {
     white-space: nowrap;
 }
 
+/* From 776px a bundle name wraps at spaces instead, as it does in the wide
+   layout from 724px on main. A word longer than 20 characters
+   (cell-long-word, from the long_word macro) may break anywhere, so even
+   one unbroken name cannot widen the table. Below 776px the name stays on
+   one line with an ellipsis: from 724px to 775px the wide layout's full
+   location names leave the bundles table no room for a whole word such as
+   "Construction". */
+@media (min-width: 776px) {
+    .listings-table .wrap-when-wide {
+        display: inline;
+    }
+
+    .listings-table .wrap-when-wide > .cell-squeeze-text {
+        white-space: normal;
+    }
+
+    .listings-table .wrap-when-wide > .cell-long-word {
+        overflow-wrap: anywhere;
+    }
+}
+
 /* A squeezed seller keeps the name a buyer needs and drops the corp code
    first. The name comes first in flex order (shown after the code by
    row-reverse), so when the two do not fit on one line it is the code that
@@ -3896,12 +3917,13 @@ html.force-desktop .nav-links {
    - 540px and below: 3em, all the narrow tables can spare.
    - 541px and up: the name's floor, so bundle names and locations give
      way before the name does.
-   - 724px to 760px, where the wide layout adds full location names: the
+   - 724px to 775px, where the wide layout adds full location names: the
      bundles table holds with 6 characters at most.
-   - 800px to 986px and 1012px and up: the code's floor as well, so a code
+   - 826px to 986px and 1012px and up: the code's floor as well, so a code
      of up to four letters gives way only after the bundle name and
-     location. From 987px the listings table adds the notes column and
-     needs that room back until 1012px.
+     location. Below 826px the bundles table, its names wrapping, needs
+     that room; from 987px the listings table adds the notes column and
+     needs it back until 1012px.
    The 1px covers rounding: a name exactly at its floor must not take an
    ellipsis. */
 @media (min-width: 541px) {
@@ -3910,13 +3932,13 @@ html.force-desktop .nav-links {
     }
 }
 
-@media (min-width: 724px) and (max-width: 760px) {
+@media (min-width: 724px) and (max-width: 775px) {
     .listings-table .seller-squeeze {
         min-width: max(3em, calc(min(var(--seller-floor), 6ch) + 1px));
     }
 }
 
-@media (min-width: 800px) and (max-width: 986px), (min-width: 1012px) {
+@media (min-width: 826px) and (max-width: 986px), (min-width: 1012px) {
     .listings-table .seller-squeeze {
         min-width: max(3em, calc(var(--seller-floor) + var(--seller-code-floor) + 1px));
     }

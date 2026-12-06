@@ -94,6 +94,18 @@ def test_seller_code_gives_way_before_the_name(client: TestClient, db: Session) 
     assert "--seller-code-floor: 0ch" in body
 
 
+def test_bundle_names_may_wrap_and_only_a_long_word_breaks_anywhere(client: TestClient, db: Session) -> None:
+    user = _long_seller(db)
+    add_bundle(db, user, name="Unbreakable" + "x" * 30)
+
+    body = table_body(client.get("/bundles/").text)
+
+    # Every bundle name can wrap in the wide layout; ordinary words keep
+    # breaking only at spaces, a word over 20 characters anywhere.
+    assert f'<span class="cell-squeeze wrap-when-wide"><strong class="cell-squeeze-text">{LONG_BUNDLE}</strong>' in body
+    assert '<strong class="cell-squeeze-text cell-long-word">Unbreakable' in body
+
+
 def test_exchange_codes_are_never_cut(client: TestClient, db: Session) -> None:
     user = _long_seller(db)
     add_listing(db, user, material_ticker="AL", quantity=5, location="ANT")

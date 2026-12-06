@@ -35,6 +35,15 @@
 {%- endmacro %}
 
 {#
+    Marks free text that may wrap: a word longer than 20 characters (one long
+    unbroken name) may break anywhere instead of widening its table, while
+    ordinary names still break only at spaces.
+#}
+{% macro long_word(text) -%}
+{%- if text and text.split()|map('length')|max > 20 %} cell-long-word{% endif -%}
+{%- endmacro %}
+
+{#
     Seller display with optional corp code
     Shows MD name if set, otherwise FIO username. Copy button copies the displayed name.
     Desktop: [CORP] Name [copy]

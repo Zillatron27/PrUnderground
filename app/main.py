@@ -41,7 +41,7 @@ from .scheduler import (
 from .clock import utc_now
 
 # App version - single source of truth
-__version__ = "1.1.3"
+__version__ = "1.2.0"
 
 # Configure logging
 logging.basicConfig(

@@ -116,6 +116,8 @@ python scripts/migrate_bundle_stock_mode.py  # v1.0.4
 python scripts/add_theme_columns.py          # v1.1.1
 python scripts/add_contact_columns.py        # v1.1.2
 python scripts/add_session_version.py        # v1.1.3
+python scripts/add_stock_synced_at.py        # v1.2.0
+python scripts/add_ui_theme.py               # v1.2.0
 ```
 
 ### Tests

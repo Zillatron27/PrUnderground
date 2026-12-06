@@ -1,5 +1,57 @@
 # PrUnderground Changelog
 
+## 1.2.0 — Themes, Accessibility & Stock Accuracy (2026-12-06)
+
+### Features
+
+- **UI themes** — choose PrUn (default), DryDock, CRT, Vivid or Colorblind on the account page. The choice is saved to your account and applied before the page paints.
+- **Hubur exchange** added, and CX labels corrected (thanks to FOREVEREALIZE).
+- **Status shapes** — stock status is shown by shape as well as colour: circle (in stock), triangle (low), cross (out), diamond (made to order), hollow square (unlimited).
+- **Accessibility**
+  - Text, badges, buttons and form fields meet WCAG AA contrast in every theme.
+  - Everything can be reached and used from the keyboard, with a visible focus ring and a skip-to-content link.
+  - Screen readers are told about statuses, errors, confirmations and copies.
+  - Animations stop when the browser asks for reduced motion.
+  - Small controls have larger click and tap areas.
+- **Larger table text in narrow layouts** — 11px on the browse, profile and dashboard bundle tables.
+- **Material tiles are all the same width**, whatever the ticker length.
+
+### Fixes
+
+- Stock status follows one rule on every page: a listing linked to FIO storage uses the FIO figure, otherwise the quantity you typed.
+- Each FIO stock figure shows its own age, and a warning when it is stale.
+- FIO stock counts only items in inventory storage.
+- A linked storage stays selected when FIO cannot be reached; relinking clears the old figure.
+- The dashboard no longer shows an invented FIO stock figure.
+- CX-relative listings sort by their calculated price.
+- Duplicate tickers in a bundle are merged into one row.
+- Listing and bundle forms apply the same checks as import.
+- Embed mode (`?embed=1`) is kept across redirects, form posts and link clicks.
+- Dashboard tables no longer cut off the Edit and Delete buttons between 451 and 540px wide.
+- 999,999 shows as 1.0m, not 1000.0k, in narrow layouts.
+- Usage stats are counted per UTC day.
+- The materials and planets sync retries if FIO was down at start-up.
+
+### Security
+
+- Security updates.
+
+### Maintenance
+
+- htmx is served by the app instead of a CDN.
+- The generated API docs pages (`/docs`, `/redoc`) are no longer published.
+- `/health` checks the database and reports the version.
+- Unused code, styles and models removed; type annotations completed.
+
+### Migration
+
+```bash
+python scripts/add_stock_synced_at.py
+python scripts/add_ui_theme.py
+```
+
+---
+
 ## 1.1.3 — Security Updates (2026-12-05)
 
 ### Security

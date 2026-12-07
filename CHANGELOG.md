@@ -1,5 +1,20 @@
 # PrUnderground Changelog
 
+## 1.2.1 — Narrow Table Fit (2026-12-07)
+
+### Fixes
+
+- Browse, profile and bundle tables no longer run off the side of narrow screens when names are long. Long seller names, bundle names and typed locations give way with an ellipsis; the full text is in the tooltip and is what the copy button copies. Buttons, badges, quantities and prices are never cut.
+- Bundle names in the wide tables wrap to at most two lines.
+- Dashboard tables fit from 376px wide upwards, with tighter spacing.
+- An expired listing or bundle shows only the Expired badge.
+- The bundle dialog wraps a long seller name.
+- Long names in the profile header stay inside the page on narrow screens.
+
+### Known issues
+
+- Below 376px wide the dashboard tables can still cut off the Delete button.
+
 ## 1.2.0 — Themes, Accessibility & Stock Accuracy (2026-12-06)
 
 ### Features

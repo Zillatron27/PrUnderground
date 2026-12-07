@@ -3929,10 +3929,17 @@ html.force-desktop .nav-links {
    "Construction". */
 @media (min-width: 776px) {
     .listings-table .wrap-when-wide {
-        display: inline;
+        display: block;
     }
 
+    /* At most two lines, the second ending in an ellipsis when the name is
+       cut, so a long name never makes its row taller than two lines. The
+       cell's title keeps the full name. */
     .listings-table .wrap-when-wide > .cell-squeeze-text {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
         white-space: normal;
     }
 

@@ -106,6 +106,21 @@ def test_bundle_names_may_wrap_and_only_a_long_word_breaks_anywhere(client: Test
     assert '<strong class="cell-squeeze-text cell-long-word">Unbreakable' in body
 
 
+def test_a_wrapped_bundle_name_stops_at_two_lines_and_keeps_its_full_title(client: TestClient, db: Session) -> None:
+    _long_seller(db)
+
+    body = table_body(client.get("/bundles/").text)
+    css = open("app/static/css/style.css").read()
+
+    # The cell's title has the whole name however few lines show of it.
+    assert f'<td class="col-name" title="{LONG_BUNDLE}">' in body
+    # Where names wrap they are clamped to two lines.
+    wide = css.split("@media (min-width: 776px) {", 1)[1].split("\n}\n", 1)[0]
+    clamp_rule = wide.split(".listings-table .wrap-when-wide > .cell-squeeze-text {", 1)[1].split("}", 1)[0]
+    assert "-webkit-line-clamp: 2;" in clamp_rule
+    assert "display: -webkit-box;" in clamp_rule
+
+
 def test_a_location_that_can_be_cut_carries_its_hidden_floor(client: TestClient, db: Session) -> None:
     user = _long_seller(db)
     add_listing(db, user, material_ticker="AL", quantity=5, location="ANT")

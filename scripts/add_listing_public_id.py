@@ -6,11 +6,15 @@ Adds the column, gives every listing without one a random ID, and creates the
 unique index. Safe to run more than once: a second run fills in only listings
 created by the old version in between, and changes no existing ID.
 
+Runs before the upgrade, against the old version's code, so it generates the
+IDs itself (as app.models.new_public_id does) instead of importing that.
+
 Usage:
     python scripts/add_listing_public_id.py
 """
 
 import os
+import secrets
 import sys
 
 # Add parent directory to path for imports
@@ -19,7 +23,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from sqlalchemy import inspect, text
 
 from app.database import engine
-from app.models import new_public_id
 
 
 def main() -> None:
@@ -35,7 +38,7 @@ def main() -> None:
         for listing_id in ids:
             conn.execute(
                 text("UPDATE listings SET public_id = :public_id WHERE id = :id"),
-                {"public_id": new_public_id(), "id": listing_id},
+                {"public_id": secrets.token_hex(8), "id": listing_id},
             )
         print(f"Gave a public_id to {len(ids)} listing(s).")
 

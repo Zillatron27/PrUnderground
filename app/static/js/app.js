@@ -120,7 +120,9 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 // Trigger spinner on form submissions
-document.addEventListener('submit', function() {
+document.addEventListener('submit', function(e) {
+    // The contract dialog copies text and stays on the page.
+    if (e.target.id === 'contract-form') return;
     showSpinner();
 });
 
@@ -187,14 +189,14 @@ document.addEventListener('htmx:afterSwap', function() {
 });
 
 // ========================================
-// Bundle detail dialog (browse bundles, profile)
+// Dialogs: bundle detail and contract (browse, profile)
 // ========================================
 
 /*
- * A View button loads partials/bundle_modal.html into #modal-container with
+ * A View or Contract button loads its dialog into #modal-container with
  * HTMX. Once it is in, focus moves to the dialog's close button and Tab is
  * kept inside the dialog. Escape, the close button or a click on the
- * backdrop empties the container and returns focus to the View button.
+ * backdrop empties the container and returns focus to that button.
  */
 var modalTrigger = null;
 
@@ -292,6 +294,80 @@ document.addEventListener('click', function(e) {
         setTimeout(function() {
             btn.classList.remove('copied');
         }, 1500);
+    });
+});
+
+// ========================================
+// Contract dialog (partials/contract_modal.html)
+// ========================================
+
+/**
+ * Rebuild the contract text and the summary line from the dialog's fields.
+ * The keys are those Refined PrUn's contract draft import reads; one it
+ * would have to guess (location, currency) is left out, not sent empty.
+ */
+function updateContract(form) {
+    var quantity = document.getElementById('contract-quantity');
+    var price = document.getElementById('contract-price');
+    var days = document.getElementById('contract-days');
+    var output = document.getElementById('contract-json');
+    var summary = document.getElementById('contract-summary');
+
+    var problem = [
+        [quantity, 'Enter a quantity: a whole number, 1 or more.'],
+        [price, 'Enter a price per unit, with at most two decimals.'],
+        [days, 'Enter the days to fulfil, from 1 to 99.']
+    ].find(function(check) { return !check[0].checkValidity(); });
+    if (problem) {
+        output.value = '';
+        summary.textContent = problem[1];
+        return;
+    }
+
+    var contract = { type: 'BUY' };
+    if (form.dataset.currency) contract.currency = form.dataset.currency;
+    if (form.dataset.location) contract.location = form.dataset.location;
+    contract.deadline = Number(days.value);
+    contract.materials = [{
+        ticker: form.dataset.ticker,
+        amount: Number(quantity.value),
+        price: Number(price.value)
+    }];
+    output.value = JSON.stringify(contract);
+
+    var total = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
+        .format(Number(quantity.value) * Number(price.value));
+    var text = 'Total: ' + total + (form.dataset.currency ? ' ' + form.dataset.currency : '');
+    // A warning, not a block: the figure may be old, and sellers restock.
+    if (form.dataset.available && Number(quantity.value) > Number(form.dataset.available)) {
+        text += '. More than the seller has listed.';
+    }
+    summary.textContent = text;
+}
+
+document.addEventListener('input', function(e) {
+    var form = e.target.closest('#contract-form');
+    if (form) updateContract(form);
+});
+
+// The browser has already checked the fields when submit fires.
+document.addEventListener('submit', function(e) {
+    if (e.target.id !== 'contract-form') return;
+    e.preventDefault();
+    updateContract(e.target);
+
+    var output = document.getElementById('contract-json');
+    var summary = document.getElementById('contract-summary');
+    var copied = navigator.clipboard
+        ? navigator.clipboard.writeText(output.value)
+        : Promise.reject(new Error('no clipboard access'));
+    copied.then(function() {
+        summary.textContent = 'Copied. Paste it into your contract draft.';
+    }).catch(function() {
+        // Refused, for example by the page this one is embedded in.
+        output.focus();
+        output.select();
+        summary.textContent = 'Your browser blocked the copy. The text is selected: copy it yourself.';
     });
 });
 

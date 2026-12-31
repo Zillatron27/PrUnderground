@@ -131,6 +131,7 @@ class Metrics:
     LISTINGS_CREATED = "listings_created"
     LISTINGS_VIEWED = "listings_viewed"
     BUNDLES_CREATED = "bundles_created"
+    CONTRACTS_OPENED = "contracts_opened"
     API_REQUESTS = "api_requests"
     DISCORD_COPIES = "discord_copies"
     FIO_SYNCS = "fio_syncs"

@@ -353,3 +353,19 @@
 —
 {%- endif -%}
 {%- endmacro %}
+
+{#
+    Opens the contract dialog for a listing.
+    From 987px: Contract
+    Below: CONT, the game's own command for contracts
+#}
+{% macro contract_button(listing) -%}
+<button type="button" class="btn btn-sm btn-secondary"
+        hx-get="/listings/{{ listing.public_id }}/contract"
+        hx-target="#modal-container"
+        hx-swap="innerHTML"
+        title="Make a contract for {{ listing.material_ticker }}"
+        aria-label="Contract for {{ listing.material_ticker }} from {{ listing.user.fio_username }}">
+    <span class="contract-long">Contract</span><span class="contract-short">CONT</span>
+</button>
+{%- endmacro %}

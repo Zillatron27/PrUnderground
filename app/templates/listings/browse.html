@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros/responsive.html" import seller_display, material_ticker, quantity_display, status_badge, status_dot, cx_location, price_display, date_display %}
+{% from "macros/responsive.html" import seller_display, material_ticker, quantity_display, status_badge, status_dot, cx_location, price_display, date_display, contract_button %}
 
 {% block content %}
 {#
@@ -117,6 +117,7 @@
                 {{ sort_header(sort_spec, "location", "Location") }}
                 <th class="col-notes">Notes</th>
                 {{ sort_header(sort_spec, "updated", "Updated") }}
+                <th class="col-contract"><span class="visually-hidden">Contract</span></th>
             </tr>
         </thead>
         <tbody>
@@ -136,6 +137,7 @@
                 <td class="col-location">{{ cx_location(listing.storage_name or listing.location) }}</td>
                 <td class="col-notes notes-cell" {% if listing.notes %}title="{{ listing.notes }}"{% endif %}>{{ listing.notes or '—' }}</td>
                 <td class="col-updated">{{ date_display(listing.updated_at) }}</td>
+                <td class="col-contract">{{ contract_button(listing) }}</td>
             </tr>
             {% endfor %}
         </tbody>
@@ -147,6 +149,8 @@
     </div>
     {% endif %}
 </div>
+
+<div id="modal-container"></div>
 
 <script>
 (function() {

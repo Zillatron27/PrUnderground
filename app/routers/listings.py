@@ -10,10 +10,12 @@ from ..database import get_db
 from ..models import Bundle, Exchange, User, Listing, PriceType
 from ..services.fio_lookup import load_production_suggestions, load_storage_locations
 from ..services.material_sync import get_all_materials_from_db, get_material_category_map
-from ..services.planet_sync import get_all_locations_from_db
+from ..services.planet_sync import EXCHANGE_CURRENCIES, get_all_locations_from_db
 from ..services.public_listings import (
+    known_locations,
     listing_location,
     public_listings,
+    resolve_location,
 )
 from ..schemas import ListingImport, validate_form
 from ..utils import (
@@ -21,6 +23,7 @@ from ..utils import (
     LISTING_PRICE_SQL,
     LISTING_STATUS_ORDER,
     clear_fio_quantity_if_relinked,
+    listing_unit_price,
 )
 from ..services.cx_sync import get_cx_prices_bulk, get_sync_age_string as get_cx_sync_age
 from ..audit import log_audit, AuditAction
@@ -397,6 +400,46 @@ async def create_listing(
     increment_stat(db, Metrics.LISTINGS_CREATED)
 
     return redirect_to(request, "/dashboard")
+
+
+@router.get("/{public_id}/contract", response_class=HTMLResponse)
+async def contract_dialog(
+    request: Request,
+    public_id: str,
+    db: Session = Depends(get_db),
+) -> HTMLResponse:
+    """
+    HTMX endpoint: the dialog that turns a listing into a contract draft.
+
+    Looked up by public_id, not by id: a page left open could otherwise open
+    a different seller's listing that has since been given the same id.
+    """
+    listing = public_listings(db).filter(Listing.public_id == public_id).first()
+    if not listing:
+        raise HTTPException(status_code=404, detail="Listing not found")
+
+    # The game's address search knows names, not whatever code a seller typed.
+    known = resolve_location(listing, known_locations(db))
+    # Only an exchange says which currency a price is in. A fixed price goes
+    # out without one and the contract keeps the game's default currency
+    # (owner's decision: the currencies trade at about 1:1).
+    is_cx_relative = listing.price_type == PriceType.CX_RELATIVE
+    increment_stat(db, Metrics.CONTRACTS_OPENED)
+
+    return templates.TemplateResponse(
+        request,
+        "partials/contract_modal.html",
+        {
+            "request": request,
+            "listing": listing,
+            "unit_price": listing_unit_price(listing, get_cx_prices_bulk(db)),
+            "is_cx_relative": is_cx_relative,
+            "currency": EXCHANGE_CURRENCIES.get(listing.price_exchange) if is_cx_relative else None,
+            "contract_location": known.name if known else None,
+            "location_text": listing_location(listing),
+            "cx_sync_age": get_cx_sync_age(db),
+        },
+    )
 
 
 @router.get("/{listing_id}/edit", response_class=HTMLResponse)

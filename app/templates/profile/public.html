@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros/responsive.html" import material_ticker, quantity_display, status_badge, status_dot, price_display, cx_location, bundle_price_display, bundle_quantity_display, bundle_status_badge, bundle_status_dot, date_display, long_word %}
+{% from "macros/responsive.html" import material_ticker, quantity_display, status_badge, status_dot, price_display, cx_location, bundle_price_display, bundle_quantity_display, bundle_status_badge, bundle_status_dot, date_display, long_word, contract_button %}
 
 {% block content %}
 <div class="profile-page">
@@ -64,6 +64,7 @@
                     <th class="col-type">Type</th>
                     <th class="col-notes">Notes</th>
                     <th class="col-updated">Updated</th>
+                    <th class="col-contract"><span class="visually-hidden">Contract</span></th>
                 </tr>
             </thead>
             <tbody>
@@ -84,6 +85,7 @@
                     </td>
                     <td class="col-notes notes-cell" {% if listing.notes %}title="{{ listing.notes }}"{% endif %}>{{ listing.notes or '—' }}</td>
                     <td class="col-updated">{{ date_display(listing.updated_at) }}</td>
+                    <td class="col-contract">{{ contract_button(listing) }}</td>
                 </tr>
                 {% endfor %}
             </tbody>

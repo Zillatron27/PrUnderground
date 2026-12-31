@@ -1,0 +1,74 @@
+{#
+    Turns a listing into the JSON that Refined PrUn's contract draft import
+    reads (its contd-import-export feature). app.js builds the JSON from the
+    data attributes and the fields; the price is a field because some
+    listings have none, and because buyers and sellers negotiate.
+    Opened, closed and kept focus-trapped by the dialog code in app.js.
+#}
+{% set seller = listing.user %}
+<div class="modal-overlay">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="contract-modal-title">
+        <button type="button" class="modal-close" aria-label="Close">&times;</button>
+
+        <h2 id="contract-modal-title">Contract for {{ listing.material_ticker }}</h2>
+
+        <div class="bundle-meta">
+            <div class="meta-item">
+                <span class="meta-label">Send to</span>
+                <span class="field-copyable">
+                    <span>{% if seller.company_code %}{{ seller.company_code }} ({{ seller.managing_director or seller.fio_username }}){% else %}{{ seller.managing_director or seller.fio_username }}{% endif %}</span>
+                    <button type="button" class="copy-btn" data-copy="{{ seller.company_code or seller.fio_username }}" title="Copy {{ 'company code' if seller.company_code else 'username' }}" aria-label="Copy {{ 'company code' if seller.company_code else 'username' }}">
+                        <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false"><path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 010 1.5h-1.5a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-1.5a.75.75 0 011.5 0v1.5A1.75 1.75 0 019.25 16h-7.5A1.75 1.75 0 010 14.25zM5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0114.25 11h-7.5A1.75 1.75 0 015 9.25zm1.75-.25a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-7.5a.25.25 0 00-.25-.25z"/></svg>
+                    </button>
+                </span>
+            </div>
+            <div class="meta-item">
+                <span class="meta-label">Location</span>
+                <span>{{ contract_location or location_text or 'Not given' }}{% if not contract_location %} (choose it in the draft){% endif %}</span>
+            </div>
+        </div>
+
+        <form id="contract-form"
+              data-ticker="{{ listing.material_ticker }}"
+              {% if contract_location %}data-location="{{ contract_location }}"{% endif %}
+              {% if currency %}data-currency="{{ currency }}"{% endif %}
+              {% if listing.effective_quantity is not none %}data-available="{{ listing.effective_quantity }}"{% endif %}>
+            <div class="contract-fields">
+                <div class="form-group">
+                    <label for="contract-quantity">Quantity</label>
+                    <input type="number" id="contract-quantity" min="1" step="1" required aria-describedby="contract-quantity-help">
+                    <span class="help-text" id="contract-quantity-help">{% if listing.effective_quantity is not none %}{{ '{:,}'.format(listing.effective_quantity) }} available{% else %}Stock not stated{% endif %}</span>
+                </div>
+                <div class="form-group">
+                    <label for="contract-price">Price per unit</label>
+                    {# Limits of the game's contract form #}
+                    <input type="number" id="contract-price" min="0.01" max="100000000" step="0.01" required aria-describedby="contract-price-help"
+                           {% if unit_price %}value="{{ '%.2f'|format(unit_price)|replace('.00', '') }}"{% endif %}>
+                    <span class="help-text" id="contract-price-help">
+                        {%- if not unit_price %}Agree a price with the seller
+                        {%- elif is_cx_relative %}{{ format_price(listing) }}, CX synced {{ cx_sync_age }}
+                        {%- else %}Seller's price{% endif -%}
+                    </span>
+                </div>
+                <div class="form-group">
+                    <label for="contract-days">Days to fulfil</label>
+                    <input type="number" id="contract-days" min="1" max="99" step="1" value="3" required>
+                </div>
+            </div>
+
+            <p class="contract-summary" id="contract-summary" role="status">Enter a quantity.</p>
+
+            <label class="meta-label" for="contract-json">Contract text</label>
+            <textarea id="contract-json" class="contract-json" rows="5" readonly></textarea>
+            <button type="submit" class="btn btn-primary">Copy contract</button>
+        </form>
+
+        <h3>Use it in APEX</h3>
+        <ol class="contract-steps">
+            <li>Open CONTD, create a draft and choose Select Template.</li>
+            <li>In Refined PrUn's JSON tab, paste the text and press Apply.</li>
+            <li>Check the draft, save it and send it to the seller.</li>
+        </ol>
+        <p class="help-text">Needs Refined PrUn with the full feature set turned on.</p>
+    </div>
+</div>

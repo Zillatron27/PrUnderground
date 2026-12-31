@@ -2768,6 +2768,111 @@ html.force-desktop .nav-links {
     margin-bottom: var(--space-sm);
 }
 
+/* Contract button in the listings tables (browse, profile). It is a column
+   the tables had no spare width for, so its cell has almost no padding of
+   its own and the button is compact; the notes, which are free text, give up
+   the rest where they show. */
+.listings-table th.col-contract,
+.listings-table td.col-contract {
+    padding: 0 2px;
+    text-align: right;
+}
+
+.col-contract .btn-sm {
+    padding: 2px 4px;
+    white-space: nowrap;
+}
+
+/* "Contract" from 987px, "CONT" below. The page's own short/long switch is at
+   723px, but up to 986px these tables have no room for the long label. */
+.contract-short {
+    display: none;
+}
+
+@media (max-width: 986px) {
+    .contract-long {
+        display: none;
+    }
+
+    .contract-short {
+        display: inline;
+    }
+}
+
+/* Where the tables are tightest: the low end of the middle and wide tiers,
+   and phones, where the quantity keeps the 4px its status mark sits in. */
+@media (min-width: 541px) and (max-width: 575px), (min-width: 724px) and (max-width: 740px) {
+    :is(#listings-table, .profile-listings .listings-table) :is(th, td):not(.col-contract) {
+        padding-left: 6px;
+        padding-right: 6px;
+    }
+}
+
+@media (max-width: 360px) {
+    :is(#listings-table, .profile-listings .listings-table) :is(th, td):not(.col-quantity) {
+        padding-left: 2px;
+        padding-right: 2px;
+    }
+
+    :is(#listings-table, .profile-listings .listings-table) .col-material {
+        padding-right: 4px;
+    }
+
+    .listings-table td.col-contract,
+    .listings-table th.col-contract {
+        padding: 0;
+    }
+
+    .col-contract .btn-sm {
+        padding: 2px 1px;
+    }
+}
+
+@media (min-width: 987px) {
+    :is(#listings-table, .profile-listings .listings-table) .notes-cell {
+        max-width: 80px;
+    }
+
+    :is(#listings-table, .profile-listings .listings-table) td.col-updated {
+        white-space: nowrap;
+    }
+}
+
+@media (min-width: 1200px) {
+    :is(#listings-table, .profile-listings .listings-table) .notes-cell {
+        max-width: 140px;
+    }
+}
+
+/* Contract dialog. The fields sit side by side while each keeps 8em. */
+.contract-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8em, 1fr));
+    gap: 0 var(--space-sm);
+}
+
+.contract-summary {
+    margin-bottom: var(--space-sm);
+}
+
+.contract-json {
+    display: block;
+    width: 100%;
+    margin: var(--space-xs) 0 var(--space-sm);
+    padding: var(--space-sm);
+    background: var(--bg-primary);
+    border: 1px solid var(--border-medium);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    resize: vertical;
+}
+
+.contract-steps {
+    padding-left: var(--space-lg);
+    margin-bottom: var(--space-sm);
+}
+
 .bundle-description {
     color: var(--text-secondary);
     margin-bottom: var(--space-md);

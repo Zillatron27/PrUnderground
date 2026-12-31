@@ -11,6 +11,10 @@ from ..models import Bundle, Exchange, User, Listing, PriceType
 from ..services.fio_lookup import load_production_suggestions, load_storage_locations
 from ..services.material_sync import get_all_materials_from_db, get_material_category_map
 from ..services.planet_sync import get_all_locations_from_db
+from ..services.public_listings import (
+    listing_location,
+    public_listings,
+)
 from ..schemas import ListingImport, validate_form
 from ..utils import (
     LISTING_PRICE_EXCHANGE_JOIN,
@@ -25,7 +29,6 @@ from ..display_flags import redirect_to
 from ..services.telemetry import increment_stat, Metrics
 from ..template_utils import templates, render_template
 from .auth import get_current_user, login_required, require_user
-from ..clock import utc_now
 
 router = APIRouter()
 
@@ -74,28 +77,7 @@ async def browse_listings(
     db: Session = Depends(get_db),
 ) -> HTMLResponse:
     """Browse all listings, optionally filtered. Materials datalist loaded via HTMX."""
-    now = utc_now()
-    query = db.query(Listing).join(User)
-
-    # Filter out expired listings
-    query = query.filter(
-        (Listing.expires_at.is_(None)) | (Listing.expires_at > now)
-    )
-
-    # Filter by materials (comma-separated)
-    material_list = []
-    if material:
-        # Parse comma-separated materials, strip whitespace, uppercase
-        material_list = [m.strip().upper() for m in material.split(",") if m.strip()]
-        if material_list:
-            query = query.filter(Listing.material_ticker.in_(material_list))
-
-    # Filter by location (matches storage_name OR location)
-    if location:
-        query = query.filter(
-            (Listing.storage_name.ilike(f"%{location}%")) |
-            (Listing.location.ilike(f"%{location}%"))
-        )
+    query = public_listings(db, material, location)
 
     # Parse and apply multi-column sorting
     sort_spec = parse_sort_param(sort)
@@ -133,15 +115,9 @@ async def browse_listings(
     current_user = get_current_user(request, db)
 
     # Get unique locations from active listings (from DB, no FIO call)
-    location_query = db.query(Listing).filter(
-        (Listing.expires_at.is_(None)) | (Listing.expires_at > now)
-    )
-    all_listings = location_query.all()
-    available_locations = sorted(set(
-        l.storage_name or l.location
-        for l in all_listings
-        if l.storage_name or l.location
-    ))
+    available_locations = sorted({
+        name for name in map(listing_location, public_listings(db)) if name
+    })
 
     # Get CX prices for calculated price display
     cx_prices = get_cx_prices_bulk(db)

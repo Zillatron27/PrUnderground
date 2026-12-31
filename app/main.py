@@ -18,6 +18,7 @@ from slowapi.errors import RateLimitExceeded
 from .database import engine, Base, get_db
 from .models import Listing, Bundle
 from .routers import auth, listings, profile, data, bundles, admin
+from .routers.api_v1 import api as public_api
 from .routers.auth import get_current_user, require_user
 from .fio_cache import fio_cache
 from .csrf import verify_csrf
@@ -77,7 +78,7 @@ app = FastAPI(
     version=__version__,
     lifespan=lifespan,
     # The generated docs list every internal route, including admin ones.
-    # Nothing here is a public API yet, so they are not published.
+    # The public API is a separate app with its own (app/routers/api_v1.py).
     docs_url=None,
     redoc_url=None,
     openapi_url=None,
@@ -129,6 +130,7 @@ app.include_router(bundles.router, prefix="/bundles", tags=["bundles"])
 app.include_router(profile.router, prefix="/u", tags=["profile"])
 app.include_router(admin.router, prefix="/admin", tags=["admin"])
 app.include_router(data.router)
+app.mount("/api/v1", public_api)
 
 
 @app.get("/")

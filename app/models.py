@@ -1,3 +1,4 @@
+import secrets
 from typing import Optional
 
 from sqlalchemy import (
@@ -41,6 +42,11 @@ class BundleStockMode(enum.Enum):
     FIO_SYNC = "fio_sync"
 
 
+def new_public_id() -> str:
+    """A random listing ID for use outside the app: 16 hex digits."""
+    return secrets.token_hex(8)
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -70,6 +76,9 @@ class Listing(Base):
     __tablename__ = "listings"
 
     id = Column(Integer, primary_key=True, index=True)
+    # How other tools refer to a listing. SQLite hands a deleted row's id to a
+    # later listing, possibly another seller's, so id must never leave the app.
+    public_id = Column(String(16), unique=True, index=True, nullable=True, default=new_public_id)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     material_ticker = Column(String(10), nullable=False, index=True)
     quantity = Column(Integer, nullable=True)  # None = standing offer, no specific qty

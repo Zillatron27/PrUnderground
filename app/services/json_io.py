@@ -4,10 +4,9 @@ JSON Import/Export module for PrUnderground.
 Supports multiple data types with versioned schemas:
 - prunderground-listings: User's listings only
 - prunderground-backup: Full backup (profile + listings)
-
-Future types can be added (e.g., rprun-action-package for RPrUn integration).
 """
 
+from collections import Counter
 from enum import Enum
 from typing import Optional, TypeVar
 
@@ -270,7 +269,9 @@ def _apply_listings(
 ) -> None:
     """Write validated listings for the user according to the import mode."""
     existing_by_ticker: dict[str, Listing] = {}
+    kept_public_ids: dict[int, str] = {}
     if mode == ImportMode.REPLACE:
+        kept_public_ids = _public_ids_to_keep(user.listings, records)
         result.deleted += len(user.listings)
         for listing in list(user.listings):
             db.delete(listing)
@@ -278,7 +279,7 @@ def _apply_listings(
     else:
         existing_by_ticker = {l.material_ticker: l for l in user.listings}
 
-    for _, record in records:
+    for index, record in records:
         existing = existing_by_ticker.get(record.material_ticker)
         if existing is not None and mode == ImportMode.MERGE_ADD:
             result.skipped += 1
@@ -293,8 +294,33 @@ def _apply_listings(
             existing.updated_at = utc_now()
             result.updated += 1
         else:
-            db.add(Listing(user_id=user.id, **record.model_dump()))
+            listing = Listing(user_id=user.id, **record.model_dump())
+            if index in kept_public_ids:
+                listing.public_id = kept_public_ids[index]
+            db.add(listing)
             result.added += 1
+
+
+def _public_ids_to_keep(old: list[Listing], records: ValidListings) -> dict[int, str]:
+    """
+    The public_id each imported record inherits from the listing it replaces.
+
+    A Replace import deletes every listing and creates new ones, but to a tool
+    that stored a public_id, the same material at the same place is still the
+    same listing. A material and place that occurs more than once on either
+    side is ambiguous, so those records get new IDs.
+    """
+    def key(item: Listing | ListingImport) -> tuple[str, Optional[str]]:
+        return item.material_ticker, item.storage_id or item.location
+
+    old_counts = Counter(key(listing) for listing in old)
+    new_counts = Counter(key(record) for _, record in records)
+    old_ids = {key(listing): listing.public_id for listing in old if listing.public_id}
+    return {
+        index: old_ids[key(record)]
+        for index, record in records
+        if key(record) in old_ids and old_counts[key(record)] == new_counts[key(record)] == 1
+    }
 
 
 def _apply_bundles(

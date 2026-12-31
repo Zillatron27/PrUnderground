@@ -3661,6 +3661,13 @@ html.force-desktop .nav-links {
     padding: 1px 2px;
 }
 
+/* Prices with decimals need more room where the notes column first appears. */
+@media (min-width: 987px) and (max-width: 1099px) {
+    .my-listings .notes-cell {
+        max-width: 80px;
+    }
+}
+
 /* The bundles table has the same tight padding from 540px down (the narrow
    table rules) and needs it up to 986px too; from 987px it fits. */
 @media (min-width: 541px) and (max-width: 986px) {

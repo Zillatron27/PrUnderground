@@ -1,5 +1,17 @@
 # PrUnderground Changelog
 
+## 1.3.0 — Contracts & Public API (2026-12-31)
+
+### Features
+
+- **Contract button** on every listing (browse and profile). Enter a quantity, check the price and days, and copy a contract that Refined PrUn's import on the CONTD template form can read. It works in a browser and inside APEX through `XIT WEB`. Needs Refined PrUn 26.11.12 or later with its full feature set turned on.
+- **Public listings API** at `/api/v1/listings`: read-only, no key needed, usable from browser-based tools. See `docs/api.md`. The shared filters come from FOREVEREALIZE's pull request.
+
+### Changes
+
+- Prices show their decimals: 149.99 is no longer shown as 150. This applies to listings, bundles, the Discord text and the copy buttons.
+- Notes take less room in the listings tables on wide screens; the full note is in the tooltip.
+
 ## 1.2.1 — Narrow Table Fit (2026-12-07)
 
 ### Fixes

@@ -314,9 +314,9 @@ function updateContract(form) {
     var summary = document.getElementById('contract-summary');
 
     var problem = [
-        [quantity, 'Enter a quantity: a whole number, 1 or more.'],
-        [price, 'Enter a price per unit, with at most two decimals.'],
-        [days, 'Enter the days to fulfil, from 1 to 99.']
+        [quantity, 'Quantity must be a whole number'],
+        [price, 'Enter a price, 2 decimals max'],
+        [days, 'Days must be 1 to 99']
     ].find(function(check) { return !check[0].checkValidity(); });
     if (problem) {
         output.value = '';
@@ -340,7 +340,7 @@ function updateContract(form) {
     var text = 'Total: ' + total + (form.dataset.currency ? ' ' + form.dataset.currency : '');
     // A warning, not a block: the figure may be old, and sellers restock.
     if (form.dataset.available && Number(quantity.value) > Number(form.dataset.available)) {
-        text += '. More than the seller has listed.';
+        text += ' (more than listed)';
     }
     summary.textContent = text;
 }
@@ -362,12 +362,12 @@ document.addEventListener('submit', function(e) {
         ? navigator.clipboard.writeText(output.value)
         : Promise.reject(new Error('no clipboard access'));
     copied.then(function() {
-        summary.textContent = 'Copied. Paste it into your contract draft.';
+        summary.textContent = 'Copied';
     }).catch(function() {
         // Refused, for example by the page this one is embedded in.
         output.focus();
         output.select();
-        summary.textContent = 'Your browser blocked the copy. The text is selected: copy it yourself.';
+        summary.textContent = 'Copy blocked by the browser. Text is selected, use Ctrl+C';
     });
 });
 

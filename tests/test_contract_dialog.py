@@ -82,7 +82,7 @@ def test_listing_without_a_price_asks_for_one(client: TestClient, db: Session, s
     html = dialog(client, db, seller, price_type=PriceType.CONTACT_ME)
 
     assert price_field(html) is None
-    assert "Agree a price with the seller" in html
+    assert "Ask the seller" in html
 
 
 def test_a_code_becomes_the_name_the_game_can_search_for(client: TestClient, db: Session, seller: User) -> None:
@@ -99,7 +99,7 @@ def test_free_text_location_is_shown_but_not_put_in_the_contract(
     html = dialog(client, db, seller, location="Ask <me>")
 
     assert "location" not in attributes(html)
-    assert "Ask &lt;me&gt; (choose it in the draft)" in html
+    assert "Ask &lt;me&gt; (set it in the draft)" in html
 
 
 def test_expired_unknown_and_database_ids_are_not_found(client: TestClient, db: Session, seller: User) -> None:

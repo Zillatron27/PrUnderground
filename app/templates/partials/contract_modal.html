@@ -26,7 +26,7 @@
             </div>
             <div class="meta-item">
                 <span class="meta-label">Location</span>
-                <span>{{ contract_location or location_text or 'Not given' }}{% if not contract_location %} (choose it in the draft){% endif %}</span>
+                <span>{{ contract_location or location_text or 'Not given' }}{% if not contract_location %} (set it in the draft){% endif %}</span>
             </div>
         </div>
 
@@ -39,7 +39,7 @@
                 <div class="form-group">
                     <label for="contract-quantity">Quantity</label>
                     <input type="number" id="contract-quantity" min="1" step="1" required aria-describedby="contract-quantity-help">
-                    <span class="help-text" id="contract-quantity-help">{% if listing.effective_quantity is not none %}{{ '{:,}'.format(listing.effective_quantity) }} available{% else %}Stock not stated{% endif %}</span>
+                    <span class="help-text" id="contract-quantity-help">{% if listing.effective_quantity is not none %}{{ '{:,}'.format(listing.effective_quantity) }} available{% else %}Stock unknown{% endif %}</span>
                 </div>
                 <div class="form-group">
                     <label for="contract-price">Price per unit</label>
@@ -47,7 +47,7 @@
                     <input type="number" id="contract-price" min="0.01" max="100000000" step="0.01" required aria-describedby="contract-price-help"
                            {% if unit_price %}value="{{ '%.2f'|format(unit_price)|replace('.00', '') }}"{% endif %}>
                     <span class="help-text" id="contract-price-help">
-                        {%- if not unit_price %}Agree a price with the seller
+                        {%- if not unit_price %}Ask the seller
                         {%- elif is_cx_relative %}{{ format_price(listing) }}, CX synced {{ cx_sync_age }}
                         {%- else %}Seller's price{% endif -%}
                     </span>
@@ -58,21 +58,20 @@
                 </div>
             </div>
 
-            <p class="contract-summary" id="contract-summary" role="status">Enter a quantity.</p>
+            <p class="contract-summary" id="contract-summary" role="status">Enter a quantity</p>
 
             <label class="meta-label" for="contract-json">Contract text</label>
             <textarea id="contract-json" class="contract-json" rows="5" readonly></textarea>
             <button type="submit" class="btn btn-primary">Copy contract</button>
         </form>
 
-        <h3>Use it in APEX</h3>
+        <h3>In APEX</h3>
         <ol class="contract-steps">
-            <li>Open CONTD, create a draft and choose Select Template.</li>
-            <li>Above the template, choose Refined PrUn's <strong>JSON</strong> tab and paste the text.</li>
-            <li>Press the small <strong>Apply</strong> under the text box. It fills in the form.</li>
-            <li>Check the form, then press the game's <strong>Apply Template</strong>.</li>
-            <li>Save the draft, enter the seller as Recipient and send it.</li>
+            <li>CONTD &gt; new draft &gt; Select Template</li>
+            <li>Paste into the <strong>JSON</strong> tab, hit <strong>Apply</strong></li>
+            <li>Check it, then <strong>Apply Template</strong></li>
+            <li>Save, add the recipient, send</li>
         </ol>
-        <p class="help-text">Needs Refined PrUn with the full feature set turned on.</p>
+        <p class="help-text">Needs rPrUn in FULL mode.</p>
     </div>
 </div>

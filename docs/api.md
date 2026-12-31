@@ -1,12 +1,12 @@
 # PrUnderground API
 
-Read-only access to the public listings, as JSON. No key or account is needed, and it can be called from a web page or browser extension on any site.
+Public listings as JSON. Read-only, no key or account needed, CORS is open.
 
 ```
 GET https://prunderground.app/api/v1/listings
 ```
 
-The machine-readable description is at `/api/v1/openapi.json`.
+OpenAPI spec: `/api/v1/openapi.json`
 
 ## Filters
 
@@ -65,13 +65,13 @@ Without filters you get every active listing. Listings in stock come first, then
 
 ## Limits
 
-- 60 requests a minute per IP address; beyond that you get a 429.
-- Answers may be cached for 60 seconds. Stock and prices change less often than that, so there is nothing to gain from polling faster.
+- 60 requests a minute per IP, then you get a 429.
+- Responses are cached for 60 seconds, so there's no point polling faster.
 
-## What you can rely on
+## Stability
 
-Within v1, fields may be added but not removed, renamed or given a new meaning. Anything else would be a v2 at a new address. Ignore fields you do not recognise.
+v1 will only ever gain fields. Breaking changes would go in a v2, so ignore any fields you don't recognise.
 
-This is a hobby project, run as well as one person can run it. There is no uptime guarantee.
+This is a one-person hobby project. No uptime guarantee.
 
-Building something with it, or missing a field? [Open an issue](https://github.com/Zillatron27/PrUnderground/issues).
+Missing something? [Open an issue](https://github.com/Zillatron27/PrUnderground/issues).

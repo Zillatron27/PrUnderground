@@ -26,8 +26,8 @@ You *can* run it just for yourself as a personal storefront, but the real value 
 - **Public Profiles** - Shareable link to your listings page. Send it to your corp, pin it in Discord, whatever.
 - **Copy to Discord** - One click generates a formatted message (grouped by location) ready to paste into any channel. Customize the format with your own template.
 - **Browse & Search** - Filter by material or location. Collapsible filters with active filter pills. Multi-column sorting with visual sort builder.
-- **Contracts** - Turn a listing into a contract draft: pick a quantity, copy, and paste it into Refined PrUn's import in CONTD.
-- **Public API** - Read the public listings as JSON, no key needed. See [docs/api.md](docs/api.md).
+- **Contracts** - Copy a listing as a contract and paste it into CONTD with rPrUn.
+- **Public API** - Listings as JSON, no key needed. See [docs/api.md](docs/api.md).
 - **Import/Export** - Backup and restore your listings and bundles as JSON. Extensible format for future integrations.
 - **APEX Embed Support** - Embed PrUnderground in Refined PrUn's XIT WEB tiles with full authentication.
 - **Theme Customization** - 4 color palettes (Refined PrUn, PrUn Default, High Contrast, Monochrome) × 2 tile styles (Filled, Lite). Live preview in Account Settings.

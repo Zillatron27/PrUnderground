@@ -4,13 +4,13 @@
 
 ### Features
 
-- **Contract button** on every listing (browse and profile). Enter a quantity, check the price and days, and copy a contract that Refined PrUn's import on the CONTD template form can read. It works in a browser and inside APEX through `XIT WEB`. Needs Refined PrUn 26.11.12 or later with its full feature set turned on.
-- **Public listings API** at `/api/v1/listings`: read-only, no key needed, usable from browser-based tools. See `docs/api.md`. The shared filters come from FOREVEREALIZE's pull request.
+- **Contract button** on every listing (browse and profile). Set a quantity, copy, and paste it into a CONTD draft. Needs rPrUn 26.11.12 or later in FULL mode.
+- **Public listings API** at `/api/v1/listings`: read-only, no key needed. See `docs/api.md`. Thanks to FOREVEREALIZE for the filters.
 
 ### Changes
 
-- Prices show their decimals: 149.99 is no longer shown as 150. This applies to listings, bundles, the Discord text and the copy buttons.
-- Notes take less room in the listings tables on wide screens; the full note is in the tooltip.
+- Prices show decimals: 149.99 no longer shows as 150.
+- Narrower notes column on wide screens. Hover for the full note.
 
 ## 1.2.1 — Narrow Table Fit (2026-12-07)
 

@@ -25,15 +25,18 @@ logger = logging.getLogger(__name__)
 PLANET_TTL_DAYS = 14
 
 # CX Station data (not in planet API, manually defined). natural_id holds the
-# exchange code. Names and systems match FIO's GET /exchange/station.
+# exchange code; station_id is the game's own ID for the station, and currency
+# the one its exchange trades in. All match FIO's GET /exchange/station.
 CX_STATION_DATA = [
-    {"name": "Moria Station", "natural_id": "NC1", "system_name": "Moria"},
-    {"name": "Hubur Station", "natural_id": "NC2", "system_name": "Hubur"},
-    {"name": "Benten Station", "natural_id": "CI1", "system_name": "Benten"},
-    {"name": "Arclight Station", "natural_id": "CI2", "system_name": "Arclight"},
-    {"name": "Hortus Station", "natural_id": "IC1", "system_name": "Hortus"},
-    {"name": "Antares Station", "natural_id": "AI1", "system_name": "Antares I"},
+    {"name": "Moria Station", "natural_id": "NC1", "station_id": "MOR", "currency": "NCC", "system_name": "Moria"},
+    {"name": "Hubur Station", "natural_id": "NC2", "station_id": "HUB", "currency": "NCC", "system_name": "Hubur"},
+    {"name": "Benten Station", "natural_id": "CI1", "station_id": "BEN", "currency": "CIS", "system_name": "Benten"},
+    {"name": "Arclight Station", "natural_id": "CI2", "station_id": "ARC", "currency": "CIS", "system_name": "Arclight"},
+    {"name": "Hortus Station", "natural_id": "IC1", "station_id": "HRT", "currency": "ICA", "system_name": "Hortus"},
+    {"name": "Antares Station", "natural_id": "AI1", "station_id": "ANT", "currency": "AIC", "system_name": "Antares I"},
 ]
+
+EXCHANGE_CURRENCIES = {station["natural_id"]: station["currency"] for station in CX_STATION_DATA}
 
 
 def is_planet_sync_needed(db: Session, ttl_days: int = PLANET_TTL_DAYS) -> bool:

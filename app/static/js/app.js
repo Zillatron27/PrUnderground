@@ -136,7 +136,7 @@ document.addEventListener('htmx:afterRequest', function() {
 // Format numbers according to user's locale
 function formatLocaleNumbers() {
     const formatter = new Intl.NumberFormat(undefined, {
-        maximumFractionDigits: 0
+        maximumFractionDigits: 2
     });
 
     document.querySelectorAll('[data-locale-number]').forEach(el => {

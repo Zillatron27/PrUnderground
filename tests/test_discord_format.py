@@ -28,7 +28,7 @@ def test_each_price_type_is_written_as_players_see_it(db: Session) -> None:
 
     assert render_listings_by_location(listings) == (
         "**Moria Station:**\n"
-        "• AL × 1,200 @ 1,500/u\n"
+        "• AL × 1,200 @ 1,500.4/u\n"
         "• BE @ Contact me\n"
         "• C × 5 @ CX.NC1-10%\n"
         "• DW @ CX.IC1+2,500\n"

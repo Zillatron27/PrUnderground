@@ -15,43 +15,55 @@ def clean_str(val: Optional[str]) -> Optional[str]:
     return val.strip()
 
 
-def format_price(listing: Listing, cx_prices: Optional[dict] = None) -> str:
+def format_amount(value: float, signed: bool = False) -> str:
     """
-    Format a listing's price for display.
+    A price as people read it: thousands separators, and up to two decimals
+    only when it has them (150, 1,234.5, 149.99). Two decimals is the most a
+    contract in the game accepts, so nothing a contract would carry is hidden.
+    """
+    text = f"{value:{'+' if signed else ''},.2f}"
+    return text.rstrip("0").rstrip(".")
+
+
+def listing_unit_price(listing: Listing, cx_prices: Optional[dict] = None) -> Optional[float]:
+    """
+    The per-unit price a buyer pays, to two decimals, or None when there is
+    no such number: contact me, a CX-relative price with no exchange or no
+    cached CX ask, or a result that is not above zero.
+
+    The one source of this figure for the pages, the contract dialog and the
+    public API, so they can never disagree.
 
     Args:
-        listing: The listing object
-        cx_prices: Optional dict mapping (ticker, exchange_code) to CX ask price.
-                   If provided and listing is CX-relative, shows calculated price.
+        cx_prices: dict mapping (ticker, exchange_code) to the CX ask price.
+    """
+    price = None
+    if listing.price_type == PriceType.ABSOLUTE:
+        price = listing.price_value
+    elif listing.price_type == PriceType.CX_RELATIVE and listing.price_value is not None:
+        cx_ask = (cx_prices or {}).get((listing.material_ticker, listing.price_exchange))
+        if cx_ask:
+            price = calculate_cx_actual_price(cx_ask, listing.price_value, listing.price_cx_is_absolute)
+    if price is None:
+        return None
+    price = round(price, 2)
+    return price if price > 0 else None
 
-    Returns:
-        Formatted price string
+
+def format_price(listing: Listing) -> str:
+    """
+    A listing's price as the seller set it. The price calculated from a
+    CX-relative one is listing_unit_price, which the templates show beside it.
     """
     if listing.price_type == PriceType.ABSOLUTE:
-        return f"{listing.price_value:,.0f}/u" if listing.price_value else "Contact me"
-    elif listing.price_type == PriceType.CX_RELATIVE:
+        return f"{format_amount(listing.price_value)}/u" if listing.price_value else "Contact me"
+    if listing.price_type == PriceType.CX_RELATIVE:
         if listing.price_value is None:
             return "CX price"
-        sign = "+" if listing.price_value >= 0 else ""
         exchange = f".{listing.price_exchange}" if listing.price_exchange else ""
-        if getattr(listing, 'price_cx_is_absolute', False):
-            base_str = f"CX{exchange}{sign}{listing.price_value:,.0f}"
-        else:
-            base_str = f"CX{exchange}{sign}{listing.price_value:.0f}%"
-
-        # If we have CX prices, calculate and append the actual price
-        if cx_prices and listing.price_exchange and listing.material_ticker:
-            cx_key = (listing.material_ticker, listing.price_exchange)
-            cx_ask = cx_prices.get(cx_key)
-            if cx_ask:
-                calculated = calculate_cx_actual_price(
-                    cx_ask, listing.price_value, listing.price_cx_is_absolute
-                )
-                return f"{base_str} ({calculated:,.0f}/u)"
-
-        return base_str
-    else:
-        return "Contact me"
+        percent = "" if listing.price_cx_is_absolute else "%"
+        return f"CX{exchange}{format_amount(listing.price_value, signed=True)}{percent}"
+    return "Contact me"
 
 
 def calculate_cx_actual_price(cx_ask: float, offset: float, is_absolute: bool) -> float:

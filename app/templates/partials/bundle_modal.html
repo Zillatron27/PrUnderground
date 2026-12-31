@@ -27,7 +27,7 @@
                 <span class="meta-label">Price</span>
                 <span>
                     {% if bundle.price %}
-                        <span data-locale-number="{{ bundle.price }}" data-locale-suffix=" {{ bundle.currency or '' }}">{{ '{:,.0f}'.format(bundle.price) }} {{ bundle.currency or '' }}</span>
+                        <span data-locale-number="{{ bundle.price }}" data-locale-suffix=" {{ bundle.currency or '' }}">{{ format_amount(bundle.price) }} {{ bundle.currency or '' }}</span>
                     {% else %}
                         Contact seller
                     {% endif %}

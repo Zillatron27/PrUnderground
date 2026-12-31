@@ -9,8 +9,16 @@ from fastapi.templating import Jinja2Templates
 
 from .csrf import get_csrf_token, set_csrf_cookie, CSRF_FORM_FIELD
 from .display_flags import carried_display_flags, with_display_flags
-from .utils import format_price, get_stock_status, get_bundle_stock_status, is_sync_stale, calculate_cx_actual_price
+from .utils import (
+    format_amount,
+    format_price,
+    get_bundle_stock_status,
+    get_stock_status,
+    is_sync_stale,
+    listing_unit_price,
+)
 from .services.fio_sync import get_sync_staleness
+from .services.planet_sync import CX_STATION_DATA
 from .services.cx_sync import get_sync_age_string as get_cx_sync_age
 from .admin import is_admin
 from .themes import DEFAULT_THEME_ID, PRESETS, THEME_CSS
@@ -58,15 +66,7 @@ def _with_suffix(condensed: float, suffix: str) -> str:
     return f"{condensed:.1f}{suffix}"
 
 
-# CX station abbreviations (only 5 CX stations exist)
-CX_ABBREVIATIONS = {
-    "Antares Station": "ANT",
-    "Moria Station": "MOR",
-    "Benten Station": "BEN",
-    "Hortus Station": "HRT",
-    "Arclight Station": "ARC",
-    "Hubur Station": "HUB"
-}
+CX_ABBREVIATIONS = {station["name"]: station["station_id"] for station in CX_STATION_DATA}
 
 
 def abbreviate_location(location: str | None) -> str:
@@ -124,7 +124,8 @@ templates.env.globals["get_stock_status"] = get_stock_status
 templates.env.globals["get_bundle_stock_status"] = get_bundle_stock_status
 templates.env.globals["get_sync_staleness"] = get_sync_staleness
 templates.env.globals["get_cx_sync_age"] = get_cx_sync_age
-templates.env.globals["calculate_cx_actual_price"] = calculate_cx_actual_price
+templates.env.globals["format_amount"] = format_amount
+templates.env.globals["listing_unit_price"] = listing_unit_price
 templates.env.globals["is_sync_stale"] = is_sync_stale
 templates.env.globals["is_admin"] = is_admin
 templates.env.globals["csrf_field_name"] = CSRF_FORM_FIELD

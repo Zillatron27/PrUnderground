@@ -108,3 +108,15 @@ def test_expired_unknown_and_database_ids_are_not_found(client: TestClient, db: 
 
     for listing_id in (expired.public_id, "0" * 16, current.id):
         assert client.get(f"/listings/{listing_id}/contract").status_code == 404
+
+
+def test_the_seller_is_copied_by_user_name_as_the_recipient_field_asks(
+    client: TestClient, db: Session, seller: User
+) -> None:
+    html = dialog(client, db, seller)
+    assert 'data-copy="seller"' in html
+    assert "seller (SELL)" in html
+
+    seller.managing_director = "In-game Name"
+    db.commit()
+    assert 'data-copy="In-game Name"' in dialog(client, db, seller)

@@ -52,6 +52,9 @@ htmlcov/
 # Logs
 *.log
 
+# Deployment image (stored in private repo)
+Dockerfile
+
 # Claude Code config (stored in private repo)
 CLAUDE.md
 .claude/
